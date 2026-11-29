@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   Info,
   CircleHelp,
-  ChartNoAxesCombined
+  ChartNoAxesCombined, Bell
 } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { AppCard } from "@/components/common/AppCard";
@@ -164,6 +164,20 @@ export default function ProfileScreen() {
             />
           </AppCard>
         </View>
+
+<View style={styles.section}>
+  <AppText size={15} variant="bold" style={styles.sectionTitle}>
+    Reminders
+  </AppText>
+  <AppCard padding={8}>
+    <MenuItem
+      icon={<Bell size={19} color={colors.primary} />}
+      title="Bill reminders"
+      subtitle="Manage upcoming bill payments"
+      onPress={() => router.push("/reminders")}
+    />
+  </AppCard>
+</View>
 
         <View style={styles.section}>
           <AppText size={15} variant="bold" style={styles.sectionTitle}>

@@ -1,19 +1,20 @@
-import * as SQLite from 'expo-sqlite';
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { DATABASE_VERSION } from './schema';
-import { migrateToV1 } from './migrations/001_initial';
+import * as SQLite from "expo-sqlite";
+import type { SQLiteDatabase } from "expo-sqlite";
+import { DATABASE_VERSION } from "./schema";
+import { migrateToV1 } from "./migrations/001_initial";
+import { migrateToV2 } from "./migrations/002_notifications";
+import { migrateToV3 } from "./migrations/003_notification_inbox";
 
-const DATABASE_NAME = 'paisakeeper.db';
+const DATABASE_NAME = "paisakeeper.db";
 
 let database: SQLiteDatabase | null = null;
 let initializationPromise: Promise<SQLiteDatabase> | null = null;
 
 async function runMigrations(db: SQLiteDatabase): Promise<void> {
   const result = await db.getFirstAsync<{ user_version: number }>(
-    'PRAGMA user_version'
+    "PRAGMA user_version"
   );
-
-  const currentVersion = result?.user_version ?? 0;
+  let currentVersion = result?.user_version ?? 0;
 
   if (currentVersion > DATABASE_VERSION) {
     throw new Error(
@@ -24,7 +25,23 @@ async function runMigrations(db: SQLiteDatabase): Promise<void> {
   if (currentVersion < 1) {
     await db.withTransactionAsync(async () => {
       await migrateToV1(db);
-      await db.execAsync('PRAGMA user_version = 1');
+      await db.execAsync("PRAGMA user_version = 1");
+    });
+    currentVersion = 1;
+  }
+
+  if (currentVersion < 2) {
+    await db.withTransactionAsync(async () => {
+      await migrateToV2(db);
+      await db.execAsync("PRAGMA user_version = 2");
+    });
+    currentVersion = 2;
+  }
+
+  if (currentVersion < 3) {
+    await db.withTransactionAsync(async () => {
+      await migrateToV3(db);
+      await db.execAsync("PRAGMA user_version = 3");
     });
   }
 }
@@ -35,12 +52,12 @@ export async function getDatabase(): Promise<SQLiteDatabase> {
 
   initializationPromise = (async () => {
     const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
-
-    await db.execAsync('PRAGMA foreign_keys = ON');
-    await db.execAsync('PRAGMA journal_mode = WAL');
-
+    await db.execAsync("PRAGMA foreign_keys = ON");
+    await db.execAsync("PRAGMA journal_mode = WAL");
     await runMigrations(db);
-
+    await db.withTransactionAsync(async () => {
+      await migrateToV3(db);
+    });
     database = db;
     return db;
   })();

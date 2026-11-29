@@ -9,6 +9,10 @@ import { AppText } from "@/components/common/AppText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAccountStore } from "@/store/account.store";
 import { useTransactionStore } from "@/store/transaction.store";
+import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
+import { Platform } from "react-native";
+import { notificationInboxRepository } from "@/features/notifications/notification-inbox.repository";
 
 export default function RootLayout() {
   const { colors, isDark } = useTheme();
@@ -41,6 +45,32 @@ export default function RootLayout() {
       mounted = false;
     };
   }, []);
+
+useEffect(() => {
+  if (Platform.OS === "web") return;
+
+  const receivedSubscription = Notifications.addNotificationReceivedListener(
+    (notification) => {
+      const notificationId = notification.request.identifier;
+      notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+    }
+  );
+
+  const responseSubscription = Notifications.addNotificationResponseReceivedListener(
+    (response) => {
+      const notificationId = response.notification.request.identifier;
+      notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+      const data = response.notification.request.content.data;
+      if (data?.type === "bill") router.push("/reminders");
+    }
+  );
+
+  return () => {
+    receivedSubscription.remove();
+    responseSubscription.remove();
+  };
+}, []);
+
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -87,6 +117,8 @@ export default function RootLayout() {
             <Stack.Screen name="savings/index" />
             <Stack.Screen name="reports/index" />
             <Stack.Screen name="settings/index" />
+            <Stack.Screen name="reminders/index" />
+            <Stack.Screen name="notifications/index" />
           </Stack>
         )}
       </SafeAreaProvider>

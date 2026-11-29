@@ -70,7 +70,7 @@ export default function DashboardScreen() {
           <View style={styles.headerActions}>
             <IconButton
               label="Notifications"
-              onPress={() => router.push("/settings")}
+              onPress={() => router.push("/notifications")}
               icon={<Bell size={19} color={colors.text} />}
             />
           </View>

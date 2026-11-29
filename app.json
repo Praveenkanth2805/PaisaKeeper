@@ -1,4 +1,3 @@
-﻿
 {
   "expo": {
     "name": "PaisaKeeper",
@@ -18,7 +17,8 @@
         }
       ],
       "expo-sqlite",
-      "expo-notifications"
+      "expo-notifications",
+      "@react-native-community/datetimepicker"
     ],
     "ios": {
       "supportsTablet": true,
@@ -39,4 +39,3 @@
     }
   }
 }
-
