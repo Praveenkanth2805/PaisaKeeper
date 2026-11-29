@@ -1,11 +1,11 @@
+
 import { useState } from "react";
 import {
   View,
   TextInput,
   Pressable,
   ScrollView,
-  StyleSheet,
-  Alert
+  StyleSheet
 } from "react-native";
 import { AppText } from "@/components/common/AppText";
 import { AppButton } from "@/components/common/AppButton";
@@ -29,6 +29,8 @@ type Props = {
   onSubmit: (input: CreateTransactionInput) => void;
   submitLabel?: string;
 };
+
+type FormErrors = Record<string, string>;
 
 const accountOptions = [
   { id: DEFAULT_ACCOUNT_ID, name: "Main Bank" },
@@ -79,6 +81,7 @@ export function TransactionForm({
     initialTransaction?.transactionDate.slice(0, 10) ??
       new Date().toISOString().slice(0, 10)
   );
+  const [errors, setErrors] = useState<FormErrors>({});
 
   const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
@@ -91,55 +94,99 @@ export function TransactionForm({
     }
   ];
 
+  function clearError(field: string) {
+    setErrors((previous) => {
+      if (!previous[field]) return previous;
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  }
+
   function handleTypeChange(value: TransactionType) {
     setType(value);
     setCategoryId(value === "income" ? "salary" : "food");
+    clearError("categoryId");
+    clearError("destinationAccountId");
   }
 
   function handleSubmit() {
-    try {
-      const numericAmount = Number(amount);
+    const nextErrors: FormErrors = {};
+    const numericAmount = Number(amount);
 
-      if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-        Alert.alert("Invalid amount", "Enter an amount greater than zero.");
-        return;
-      }
+    const validAmount =
+      Number.isFinite(numericAmount) &&
+      numericAmount > 0 &&
+      numericAmount <= Number.MAX_SAFE_INTEGER / 100;
 
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        Alert.alert("Invalid date", "Use the YYYY-MM-DD date format.");
-        return;
-      }
+    const validDateFormat = /^\d{4}-\d{2}-\d{2}$/.test(date);
+    const parsedDate = validDateFormat
+      ? new Date(`${date}T12:00:00`)
+      : new Date(NaN);
 
-      const parsedDate = new Date(`${date}T12:00:00`);
+    const validDate =
+      !Number.isNaN(parsedDate.getTime()) &&
+      parsedDate.toISOString().slice(0, 10) === date;
 
-      if (
-        Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== date
-      ) {
-        Alert.alert("Invalid date", "Enter a valid calendar date.");
-        return;
-      }
-
-      const input: CreateTransactionInput = {
-        type,
-        amount: rupeesToPaise(numericAmount),
-        title: title.trim(),
-        description: description.trim() || undefined,
-        categoryId: type === "transfer" ? undefined : categoryId,
-        accountId,
-        destinationAccountId:
-          type === "transfer" ? destinationAccountId : undefined,
-        paymentMethod,
-        transactionDate: parsedDate.toISOString()
-      };
-
-      transactionSchema.parse(input);
-      onSubmit(input);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Please check your details.";
-      Alert.alert("Unable to save transaction", message);
+    if (!validAmount) {
+      nextErrors.amount = "Enter a valid amount greater than zero.";
     }
+
+    if (!validDate) {
+      nextErrors.transactionDate = "Enter a valid date in YYYY-MM-DD format.";
+    }
+
+    let amountInPaise = 0;
+
+    if (validAmount) {
+      try {
+        amountInPaise = rupeesToPaise(numericAmount);
+      } catch {
+        nextErrors.amount = "Enter a valid amount.";
+      }
+    }
+
+    const input: CreateTransactionInput = {
+      type,
+      amount: amountInPaise,
+      title: title.trim(),
+      description: description.trim() || undefined,
+      categoryId: type === "transfer" ? undefined : categoryId,
+      accountId,
+      destinationAccountId:
+        type === "transfer" ? destinationAccountId : undefined,
+      paymentMethod,
+      transactionDate: validDate
+        ? parsedDate.toISOString()
+        : new Date().toISOString()
+    };
+
+    const result = transactionSchema.safeParse(input);
+
+    if (!result.success) {
+      result.error.issues.forEach((issue) => {
+        const field = String(issue.path[0] ?? "");
+        if (field && !nextErrors[field]) {
+          nextErrors[field] = issue.message;
+        }
+      });
+    }
+
+    setErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) return;
+
+    onSubmit(input);
+  }
+
+  function FieldError({ field }: { field: string }) {
+    if (!errors[field]) return null;
+
+    return (
+      <AppText size={11} color="#DC2626">
+        {errors[field]}
+      </AppText>
+    );
   }
 
   return (
@@ -182,25 +229,37 @@ export function TransactionForm({
         <TextInput
           value={amount}
           onChangeText={(value) => {
-            if (/^\d*\.?\d{0,2}$/.test(value)) setAmount(value);
+            if (/^\d*\.?\d{0,2}$/.test(value)) {
+              setAmount(value);
+              clearError("amount");
+            }
           }}
           placeholder="0.00"
           placeholderTextColor={colors.textMuted}
           keyboardType="decimal-pad"
-          style={[inputStyle, styles.amountInput]}
+          style={[
+            inputStyle,
+            styles.amountInput,
+            errors.amount && styles.inputError
+          ]}
         />
+        <FieldError field="amount" />
       </View>
 
       <View style={styles.field}>
         <AppText size={13} variant="semibold">Title</AppText>
         <TextInput
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(value) => {
+            setTitle(value);
+            clearError("title");
+          }}
           placeholder="What was this transaction for?"
           placeholderTextColor={colors.textMuted}
           maxLength={100}
-          style={inputStyle}
+          style={[inputStyle, errors.title && styles.inputError]}
         />
+        <FieldError field="title" />
       </View>
 
       {type !== "transfer" && (
@@ -213,7 +272,10 @@ export function TransactionForm({
               return (
                 <Pressable
                   key={category.id}
-                  onPress={() => setCategoryId(category.id)}
+                  onPress={() => {
+                    setCategoryId(category.id);
+                    clearError("categoryId");
+                  }}
                   style={[
                     styles.chip,
                     {
@@ -233,6 +295,7 @@ export function TransactionForm({
               );
             })}
           </View>
+          <FieldError field="categoryId" />
         </View>
       )}
 
@@ -256,6 +319,8 @@ export function TransactionForm({
                         : DEFAULT_ACCOUNT_ID
                     );
                   }
+                  clearError("accountId");
+                  clearError("destinationAccountId");
                 }}
                 style={[
                   styles.chip,
@@ -276,6 +341,7 @@ export function TransactionForm({
             );
           })}
         </View>
+        <FieldError field="accountId" />
       </View>
 
       {type === "transfer" && (
@@ -289,7 +355,10 @@ export function TransactionForm({
                 <Pressable
                   key={account.id}
                   disabled={account.id === accountId}
-                  onPress={() => setDestinationAccountId(account.id)}
+                  onPress={() => {
+                    setDestinationAccountId(account.id);
+                    clearError("destinationAccountId");
+                  }}
                   style={[
                     styles.chip,
                     {
@@ -310,6 +379,7 @@ export function TransactionForm({
               );
             })}
           </View>
+          <FieldError field="destinationAccountId" />
         </View>
       )}
 
@@ -322,7 +392,10 @@ export function TransactionForm({
             return (
               <Pressable
                 key={option.value}
-                onPress={() => setPaymentMethod(option.value)}
+                onPress={() => {
+                  setPaymentMethod(option.value);
+                  clearError("paymentMethod");
+                }}
                 style={[
                   styles.chip,
                   {
@@ -342,19 +415,24 @@ export function TransactionForm({
             );
           })}
         </View>
+        <FieldError field="paymentMethod" />
       </View>
 
       <View style={styles.field}>
         <AppText size={13} variant="semibold">Date</AppText>
         <TextInput
           value={date}
-          onChangeText={setDate}
+          onChangeText={(value) => {
+            setDate(value);
+            clearError("transactionDate");
+          }}
           placeholder="YYYY-MM-DD"
           placeholderTextColor={colors.textMuted}
-          style={inputStyle}
+          style={[inputStyle, errors.transactionDate && styles.inputError]}
           maxLength={10}
           autoCapitalize="none"
         />
+        <FieldError field="transactionDate" />
       </View>
 
       <View style={styles.field}>
@@ -402,6 +480,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: 14,
     fontSize: 14
+  },
+  inputError: {
+    borderColor: "#DC2626"
   },
   amountInput: {
     minHeight: 60,

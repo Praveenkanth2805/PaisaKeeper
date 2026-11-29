@@ -1,4 +1,5 @@
 ﻿import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -78,7 +79,8 @@ export default function BudgetsScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <SafeAreaView edges={["top"]} style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.container}>
       <ScreenBackButton />
   <Text style={styles.title}>Budgets</Text>
       <Text style={styles.subtitle}>Monthly spending limits Â· {currentMonth}</Text>
@@ -134,11 +136,16 @@ export default function BudgetsScreen() {
           </View>
         );
       })}
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#F5F7FB"
+  },
   container: { padding: 20, paddingBottom: 40, backgroundColor: "#F5F7FB", flexGrow: 1 },
   title: { fontSize: 28, fontWeight: "800", color: "#111827" },
   subtitle: { color: "#6B7280", marginTop: 5, marginBottom: 20 },
@@ -156,3 +163,5 @@ const styles = StyleSheet.create({
   muted: { color: "#6B7280", marginTop: 9 },
   delete: { color: "#DC2626", fontWeight: "600" }
 });
+
+
