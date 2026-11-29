@@ -160,7 +160,7 @@ export default function ProfileScreen() {
               icon={<ChartNoAxesCombined size={19} color={colors.primary} />}
               title="Insights"
               subtitle="Understand your spending patterns"
-              onPress={() => router.push("/(tabs)/insights")}
+              onPress={() => router.push("/insights")}
             />
           </AppCard>
         </View>
@@ -295,4 +295,5 @@ const styles = StyleSheet.create({
     paddingTop: 8
   }
 });
+
 

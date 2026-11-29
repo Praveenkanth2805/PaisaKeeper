@@ -116,6 +116,7 @@ useEffect(() => {
             <Stack.Screen name="budgets/index" />
             <Stack.Screen name="savings/index" />
             <Stack.Screen name="reports/index" />
+            <Stack.Screen name="insights/index" />
             <Stack.Screen name="settings/index" />
             <Stack.Screen name="reminders/index" />
             <Stack.Screen name="notifications/index" />

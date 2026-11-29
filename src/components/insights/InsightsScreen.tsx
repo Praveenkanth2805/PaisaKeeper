@@ -1,0 +1,645 @@
+﻿
+import React, { useEffect, useMemo } from "react";
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+  RefreshControl
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  ChartNoAxesCombined,
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  PiggyBank,
+  ArrowUpRight,
+  ArrowDownRight
+} from "lucide-react-native";
+import { AppText } from "@/components/common/AppText";
+import { AppCard } from "@/components/common/AppCard";
+import { LoadingView } from "@/components/common/LoadingView";
+import { useTheme } from "@/hooks/useTheme";
+import { useTransactionStore } from "@/store/transaction.store";
+import { EXPENSE_CATEGORIES } from "@/constants/categories";
+import { formatCurrency } from "@/utils/currency";
+
+type MonthlyData = {
+  label: string;
+  income: number;
+  expense: number;
+};
+
+export default function InsightsScreen() {
+  const { colors } = useTheme();
+  const transactions = useTransactionStore((state) => state.transactions);
+  const isLoading = useTransactionStore((state) => state.isLoading);
+  const isHydrated = useTransactionStore((state) => state.isHydrated);
+  const hydrate = useTransactionStore((state) => state.hydrate);
+
+  useEffect(() => {
+    if (!isHydrated) {
+      hydrate().catch(() => {});
+    }
+  }, [isHydrated, hydrate]);
+
+  const analytics = useMemo(() => {
+    const activeTransactions = transactions.filter(
+      (item) => !item.deletedAt
+    );
+
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    const currentMonthTransactions = activeTransactions.filter((item) => {
+      const date = new Date(item.transactionDate);
+      return (
+        !Number.isNaN(date.getTime()) &&
+        date.getMonth() === currentMonth &&
+        date.getFullYear() === currentYear
+      );
+    });
+
+    const income = currentMonthTransactions
+      .filter((item) => item.type === "income")
+      .reduce((total, item) => total + item.amount, 0);
+
+    const expense = currentMonthTransactions
+      .filter((item) => item.type === "expense")
+      .reduce((total, item) => total + item.amount, 0);
+
+    const savings = income - expense;
+    const savingsRate = income > 0
+      ? (savings / income) * 100
+      : 0;
+
+    const categoryTotals = EXPENSE_CATEGORIES.map((category) => {
+      const amount = currentMonthTransactions
+        .filter(
+          (item) =>
+            item.type === "expense" &&
+            item.categoryId === category.id
+        )
+        .reduce((total, item) => total + item.amount, 0);
+
+      return {
+        ...category,
+        amount
+      };
+    })
+      .filter((item) => item.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+
+    const monthlyTrend: MonthlyData[] = [];
+
+    for (let offset = 5; offset >= 0; offset--) {
+      const date = new Date(currentYear, currentMonth - offset, 1);
+      const month = date.getMonth();
+      const year = date.getFullYear();
+
+      const monthTransactions = activeTransactions.filter((item) => {
+        const transactionDate = new Date(item.transactionDate);
+        return (
+          !Number.isNaN(transactionDate.getTime()) &&
+          transactionDate.getMonth() === month &&
+          transactionDate.getFullYear() === year
+        );
+      });
+
+      monthlyTrend.push({
+        label: date.toLocaleDateString("en-IN", {
+          month: "short"
+        }),
+        income: monthTransactions
+          .filter((item) => item.type === "income")
+          .reduce((total, item) => total + item.amount, 0),
+        expense: monthTransactions
+          .filter((item) => item.type === "expense")
+          .reduce((total, item) => total + item.amount, 0)
+      });
+    }
+
+    const totalIncome = activeTransactions
+      .filter((item) => item.type === "income")
+      .reduce((total, item) => total + item.amount, 0);
+
+    const totalExpense = activeTransactions
+      .filter((item) => item.type === "expense")
+      .reduce((total, item) => total + item.amount, 0);
+
+    return {
+      income,
+      expense,
+      savings,
+      savingsRate,
+      categoryTotals,
+      monthlyTrend,
+      totalIncome,
+      totalExpense,
+      transactionCount: currentMonthTransactions.length
+    };
+  }, [transactions]);
+
+  const maxMonthlyValue = Math.max(
+    ...analytics.monthlyTrend.flatMap((item) => [
+      item.income,
+      item.expense
+    ]),
+    1
+  );
+
+  const currentMonthLabel = new Date().toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric"
+  });
+
+  if (!isHydrated && isLoading) {
+    return <LoadingView />;
+  }
+
+  return (
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
+      edges={["top"]}
+    >
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading}
+            onRefresh={() => hydrate().catch(() => {})}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        <View style={styles.header}>
+          <View>
+            <AppText size={12} color={colors.textSecondary}>
+              Your financial overview
+            </AppText>
+            <AppText size={24} variant="bold">
+              Insights
+            </AppText>
+          </View>
+          <View style={[
+            styles.headerIcon,
+            { backgroundColor: colors.primarySoft }
+          ]}>
+            <ChartNoAxesCombined
+              size={23}
+              color={colors.primary}
+            />
+          </View>
+        </View>
+
+        <View style={styles.monthLabel}>
+          <AppText size={13} variant="semibold">
+            {currentMonthLabel}
+          </AppText>
+          <AppText size={11} color={colors.textSecondary}>
+            {analytics.transactionCount} transactions
+          </AppText>
+        </View>
+
+        <AppCard style={styles.mainCard}>
+          <AppText size={13} color={colors.textSecondary}>
+            Net savings this month
+          </AppText>
+          <AppText
+            size={29}
+            variant="bold"
+            color={analytics.savings >= 0 ? colors.income : colors.expense}
+          >
+            {formatCurrency(analytics.savings)}
+          </AppText>
+          <View style={styles.savingsInfo}>
+            <PiggyBank size={17} color={colors.primary} />
+            <AppText size={12} color={colors.textSecondary}>
+              {analytics.income > 0
+                ? `${analytics.savingsRate.toFixed(1)}% savings rate`
+                : "Add income transactions to calculate savings rate"}
+            </AppText>
+          </View>
+        </AppCard>
+
+        <View style={styles.summaryGrid}>
+          <AppCard style={styles.summaryCard}>
+            <View style={[
+              styles.summaryIcon,
+              { backgroundColor: colors.incomeSoft }
+            ]}>
+              <ArrowDownRight size={19} color={colors.income} />
+            </View>
+            <AppText size={12} color={colors.textSecondary}>
+              Income
+            </AppText>
+            <AppText size={17} variant="bold">
+              {formatCurrency(analytics.income, { compact: true })}
+            </AppText>
+          </AppCard>
+          <AppCard style={styles.summaryCard}>
+            <View style={[
+              styles.summaryIcon,
+              { backgroundColor: colors.expenseSoft }
+            ]}>
+              <ArrowUpRight size={19} color={colors.expense} />
+            </View>
+            <AppText size={12} color={colors.textSecondary}>
+              Expenses
+            </AppText>
+            <AppText size={17} variant="bold">
+              {formatCurrency(analytics.expense, { compact: true })}
+            </AppText>
+          </AppCard>
+        </View>
+
+        <AppCard style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <View>
+              <AppText size={16} variant="bold">
+                Monthly comparison
+              </AppText>
+              <AppText size={11} color={colors.textSecondary}>
+                Last 6 months
+              </AppText>
+            </View>
+            <ChartNoAxesCombined
+              size={19}
+              color={colors.primary}
+            />
+          </View>
+
+          <View style={styles.legend}>
+            <View style={styles.legendItem}>
+              <View style={[
+                styles.legendDot,
+                { backgroundColor: colors.income }
+              ]} />
+              <AppText size={11} color={colors.textSecondary}>
+                Income
+              </AppText>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[
+                styles.legendDot,
+                { backgroundColor: colors.expense }
+              ]} />
+              <AppText size={11} color={colors.textSecondary}>
+                Expense
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.chart}>
+            {analytics.monthlyTrend.map((month, index) => (
+              <View key={`${month.label}-${index}`} style={styles.chartColumn}>
+                <View style={styles.barGroup}>
+                  <View style={styles.barTrack}>
+                    <View
+                      style={[
+                        styles.bar,
+                        {
+                          height: `${Math.max(
+                            (month.income / maxMonthlyValue) * 100,
+                            month.income > 0 ? 3 : 0
+                          )}%`,
+                          backgroundColor: colors.income
+                        }
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.barTrack}>
+                    <View
+                      style={[
+                        styles.bar,
+                        {
+                          height: `${Math.max(
+                            (month.expense / maxMonthlyValue) * 100,
+                            month.expense > 0 ? 3 : 0
+                          )}%`,
+                          backgroundColor: colors.expense
+                        }
+                      ]}
+                    />
+                  </View>
+                </View>
+                <AppText size={10} color={colors.textSecondary}>
+                  {month.label}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </AppCard>
+
+        <AppCard style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <View>
+              <AppText size={16} variant="bold">
+                Spending by category
+              </AppText>
+              <AppText size={11} color={colors.textSecondary}>
+                This month's expenses
+              </AppText>
+            </View>
+            <Wallet size={19} color={colors.primary} />
+          </View>
+
+          {analytics.categoryTotals.length === 0 ? (
+            <View style={styles.emptyState}>
+              <AppText size={13} color={colors.textSecondary}>
+                No expense data available this month.
+              </AppText>
+            </View>
+          ) : (
+            analytics.categoryTotals.map((category) => {
+              const percentage = analytics.expense > 0
+                ? (category.amount / analytics.expense) * 100
+                : 0;
+
+              return (
+                <View key={category.id} style={styles.categoryItem}>
+                  <View style={styles.categoryTop}>
+                    <View style={styles.categoryName}>
+                      <View style={[
+                        styles.categoryIcon,
+                        { backgroundColor: category.color + "20" }
+                      ]}>
+                        <View style={[
+                          styles.categoryDot,
+                          { backgroundColor: category.color }
+                        ]} />
+                      </View>
+                      <AppText size={13} variant="semibold">
+                        {category.name}
+                      </AppText>
+                    </View>
+                    <View style={styles.categoryAmount}>
+                      <AppText size={13} variant="semibold">
+                        {formatCurrency(category.amount, { compact: true })}
+                      </AppText>
+                      <AppText size={10} color={colors.textSecondary}>
+                        {percentage.toFixed(1)}%
+                      </AppText>
+                    </View>
+                  </View>
+                  <View style={[
+                    styles.progressTrack,
+                    { backgroundColor: colors.surfaceSecondary }
+                  ]}>
+                    <View style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.min(percentage, 100)}%`,
+                        backgroundColor: category.color
+                      }
+                    ]} />
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </AppCard>
+
+        <AppCard style={styles.sectionCard}>
+          <AppText size={16} variant="bold">
+            All-time overview
+          </AppText>
+          <View style={styles.overviewRow}>
+            <View style={styles.overviewIcon}>
+              <TrendingUp size={18} color={colors.income} />
+            </View>
+            <View style={styles.overviewText}>
+              <AppText size={12} color={colors.textSecondary}>
+                Total income
+              </AppText>
+              <AppText size={15} variant="semibold">
+                {formatCurrency(analytics.totalIncome)}
+              </AppText>
+            </View>
+          </View>
+          <View style={styles.overviewRow}>
+            <View style={styles.overviewIcon}>
+              <TrendingDown size={18} color={colors.expense} />
+            </View>
+            <View style={styles.overviewText}>
+              <AppText size={12} color={colors.textSecondary}>
+                Total expenses
+              </AppText>
+              <AppText size={15} variant="semibold">
+                {formatCurrency(analytics.totalExpense)}
+              </AppText>
+            </View>
+          </View>
+          <View style={styles.overviewRow}>
+            <View style={styles.overviewIcon}>
+              <Wallet size={18} color={colors.primary} />
+            </View>
+            <View style={styles.overviewText}>
+              <AppText size={12} color={colors.textSecondary}>
+                Net cash flow
+              </AppText>
+              <AppText
+                size={15}
+                variant="semibold"
+                color={
+                  analytics.totalIncome >= analytics.totalExpense
+                    ? colors.income
+                    : colors.expense
+                }
+              >
+                {formatCurrency(
+                  analytics.totalIncome - analytics.totalExpense
+                )}
+              </AppText>
+            </View>
+          </View>
+        </AppCard>
+
+        <View style={styles.footer}>
+          <AppText size={11} color={colors.textMuted}>
+            Calculated from your recorded transactions
+          </AppText>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 32
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 22
+  },
+  headerIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  monthLabel: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12
+  },
+  mainCard: {
+    marginBottom: 12,
+    gap: 9
+  },
+  savingsInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7
+  },
+  summaryGrid: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 20
+  },
+  summaryCard: {
+    flex: 1,
+    gap: 7
+  },
+  summaryIcon: {
+    width: 35,
+    height: 35,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 3
+  },
+  sectionCard: {
+    marginBottom: 18,
+    gap: 16
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between"
+  },
+  legend: {
+    flexDirection: "row",
+    gap: 18
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4
+  },
+  chart: {
+    height: 150,
+    flexDirection: "row",
+    justifyContent: "space-around",
+    alignItems: "flex-end",
+    gap: 8
+  },
+  chartColumn: {
+    flex: 1,
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8
+  },
+  barGroup: {
+    flex: 1,
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "flex-end",
+    gap: 4
+  },
+  barTrack: {
+    height: "100%",
+    width: 12,
+    justifyContent: "flex-end"
+  },
+  bar: {
+    width: "100%",
+    minHeight: 0,
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5
+  },
+  categoryItem: {
+    gap: 9
+  },
+  categoryTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between"
+  },
+  categoryName: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    flex: 1
+  },
+  categoryIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  categoryDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5
+  },
+  categoryAmount: {
+    alignItems: "flex-end",
+    gap: 2
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 5,
+    overflow: "hidden"
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 5
+  },
+  emptyState: {
+    paddingVertical: 18,
+    alignItems: "center"
+  },
+  overviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12
+  },
+  overviewIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: "rgba(128,128,128,0.10)",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  overviewText: {
+    flex: 1,
+    gap: 3
+  },
+  footer: {
+    alignItems: "center",
+    paddingTop: 3
+  }
+});
+
