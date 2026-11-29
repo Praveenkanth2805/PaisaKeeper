@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
+import { ScreenBackButton } from "@/components/common/ScreenBackButton";
 import { TransactionForm } from "@/components/transactions/TransactionForm";
 import { useTransactionStore } from "@/store/transaction.store";
 import { useTheme } from "@/hooks/useTheme";
@@ -11,36 +12,25 @@ export default function AddTransactionScreen() {
   const addTransaction = useTransactionStore((state) => state.addTransaction);
 
   function handleSubmit(input: Parameters<typeof addTransaction>[0]) {
-    try {
-      addTransaction(input);
-      router.replace("/(tabs)/activity");
-    } catch (error) {
-      throw error;
-    }
+    addTransaction(input);
+    router.replace("/(tabs)/activity");
   }
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={[styles.container, { backgroundColor: colors.background }]}
-    >
+    <SafeAreaView edges={["top"]} style={[styles.container,{backgroundColor:colors.background}]}>
       <View style={styles.header}>
-        <AppHeader
-          title="Add transaction"
-          subtitle="Record your income or expenses"
-        />
+        <ScreenBackButton />
+        <AppHeader title="Add transaction" subtitle="Record your income or expenses"/>
       </View>
-      <TransactionForm onSubmit={handleSubmit} />
+      <TransactionForm onSubmit={handleSubmit}/>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1
-  },
+  container: { flex: 1 },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 12
+    paddingHorizontal: 16,
+    paddingTop: 8
   }
 });
