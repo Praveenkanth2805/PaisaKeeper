@@ -1,0 +1,42 @@
+﻿
+{
+  "expo": {
+    "name": "PaisaKeeper",
+    "slug": "paisakeeper",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "paisakeeper",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F5F7FB"
+        }
+      ],
+      "expo-sqlite",
+      "expo-notifications"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.paisakeeper.finance"
+    },
+    "android": {
+      "package": "com.paisakeeper.finance",
+      "adaptiveIcon": {
+        "backgroundColor": "#101B3F"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
+

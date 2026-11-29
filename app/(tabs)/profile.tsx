@@ -1,0 +1,284 @@
+﻿
+import React from "react";
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+  Pressable
+} from "react-native";
+import { router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  UserRound,
+  Wallet,
+  PiggyBank,
+  Target,
+  FileText,
+  Settings,
+  ChevronRight,
+  ShieldCheck,
+  Info,
+  CircleHelp,
+  ChartNoAxesCombined
+} from "lucide-react-native";
+import { AppText } from "@/components/common/AppText";
+import { AppCard } from "@/components/common/AppCard";
+import { useTheme } from "@/hooks/useTheme";
+
+type MenuItemProps = {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+};
+
+function MenuItem({
+  icon,
+  title,
+  subtitle,
+  onPress
+}: MenuItemProps) {
+  const { colors } = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.menuItem,
+        { opacity: pressed ? 0.7 : 1 }
+      ]}
+    >
+      <View style={[
+        styles.menuIcon,
+        { backgroundColor: colors.primarySoft }
+      ]}>
+        {icon}
+      </View>
+      <View style={styles.menuContent}>
+        <AppText size={14} variant="semibold">
+          {title}
+        </AppText>
+        <AppText size={11} color={colors.textSecondary}>
+          {subtitle}
+        </AppText>
+      </View>
+      <ChevronRight
+        size={19}
+        color={colors.textMuted}
+      />
+    </Pressable>
+  );
+}
+
+export default function ProfileScreen() {
+  const { colors } = useTheme();
+
+  return (
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
+      edges={["top"]}
+    >
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+      >
+        <View style={styles.header}>
+          <AppText size={24} variant="bold">
+            Profile
+          </AppText>
+          <AppText size={12} color={colors.textSecondary}>
+            Manage your personal finance workspace
+          </AppText>
+        </View>
+
+        <AppCard style={styles.profileCard}>
+          <View style={[
+            styles.avatar,
+            { backgroundColor: colors.primarySoft }
+          ]}>
+            <UserRound
+              size={30}
+              color={colors.primary}
+            />
+          </View>
+          <View style={styles.profileInfo}>
+            <AppText size={17} variant="bold">
+              Personal Account
+            </AppText>
+            <AppText size={12} color={colors.textSecondary}>
+              Your money, your control.
+            </AppText>
+          </View>
+          <ShieldCheck
+            size={21}
+            color={colors.income}
+          />
+        </AppCard>
+
+        <View style={styles.section}>
+          <AppText size={15} variant="bold" style={styles.sectionTitle}>
+            Finance management
+          </AppText>
+          <AppCard padding={8}>
+            <MenuItem
+              icon={<Wallet size={19} color={colors.primary} />}
+              title="My accounts"
+              subtitle="Manage your cash and bank accounts"
+              onPress={() => router.push("/accounts")}
+            />
+            <View style={[styles.separator, { backgroundColor: colors.border }]} />
+            <MenuItem
+              icon={<Target size={19} color={colors.primary} />}
+              title="Budgets"
+              subtitle="Track your spending limits"
+              onPress={() => router.push("/budgets")}
+            />
+            <View style={[styles.separator, { backgroundColor: colors.border }]} />
+            <MenuItem
+              icon={<PiggyBank size={19} color={colors.primary} />}
+              title="Savings goals"
+              subtitle="Track your savings progress"
+              onPress={() => router.push("/savings")}
+            />
+          </AppCard>
+        </View>
+
+        <View style={styles.section}>
+          <AppText size={15} variant="bold" style={styles.sectionTitle}>
+            Reports and insights
+          </AppText>
+          <AppCard padding={8}>
+            <MenuItem
+              icon={<FileText size={19} color={colors.primary} />}
+              title="Reports"
+              subtitle="View your financial reports"
+              onPress={() => router.push("/reports")}
+            />
+            <View style={[styles.separator, { backgroundColor: colors.border }]} />
+            <MenuItem
+              icon={<ChartNoAxesCombined size={19} color={colors.primary} />}
+              title="Insights"
+              subtitle="Understand your spending patterns"
+              onPress={() => router.push("/(tabs)/insights")}
+            />
+          </AppCard>
+        </View>
+
+        <View style={styles.section}>
+          <AppText size={15} variant="bold" style={styles.sectionTitle}>
+            Preferences
+          </AppText>
+          <AppCard padding={8}>
+            <MenuItem
+              icon={<Settings size={19} color={colors.primary} />}
+              title="Settings"
+              subtitle="Theme and app preferences"
+              onPress={() => router.push("/settings")}
+            />
+          </AppCard>
+        </View>
+
+        <View style={styles.section}>
+          <AppText size={15} variant="bold" style={styles.sectionTitle}>
+            Support
+          </AppText>
+          <AppCard padding={8}>
+            <MenuItem
+              icon={<CircleHelp size={19} color={colors.primary} />}
+              title="Help and support"
+              subtitle="Get help using PaisaKeeper"
+              onPress={() => {}}
+            />
+            <View style={[styles.separator, { backgroundColor: colors.border }]} />
+            <MenuItem
+              icon={<Info size={19} color={colors.primary} />}
+              title="About PaisaKeeper"
+              subtitle="Your Money. Your Control."
+              onPress={() => {}}
+            />
+          </AppCard>
+        </View>
+
+        <View style={styles.footer}>
+          <AppText size={13} variant="bold">
+            PaisaKeeper
+          </AppText>
+          <AppText size={11} color={colors.textMuted}>
+            Your Money. Your Control.
+          </AppText>
+          <AppText size={10} color={colors.textMuted}>
+            Version 1.0.0
+          </AppText>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 32
+  },
+  header: {
+    gap: 5,
+    marginBottom: 20
+  },
+  profileCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    marginBottom: 25
+  },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  profileInfo: {
+    flex: 1,
+    gap: 5
+  },
+  section: {
+    marginBottom: 22
+  },
+  sectionTitle: {
+    marginBottom: 11
+  },
+  menuItem: {
+    minHeight: 66,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 9
+  },
+  menuIcon: {
+    width: 39,
+    height: 39,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  menuContent: {
+    flex: 1,
+    gap: 4
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 9
+  },
+  footer: {
+    alignItems: "center",
+    gap: 6,
+    paddingTop: 8
+  }
+});
+

@@ -1,0 +1,54 @@
+import * as SQLite from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { DATABASE_VERSION } from './schema';
+import { migrateToV1 } from './migrations/001_initial';
+
+const DATABASE_NAME = 'paisakeeper.db';
+
+let database: SQLiteDatabase | null = null;
+let initializationPromise: Promise<SQLiteDatabase> | null = null;
+
+async function runMigrations(db: SQLiteDatabase): Promise<void> {
+  const result = await db.getFirstAsync<{ user_version: number }>(
+    'PRAGMA user_version'
+  );
+
+  const currentVersion = result?.user_version ?? 0;
+
+  if (currentVersion > DATABASE_VERSION) {
+    throw new Error(
+      `Database version ${currentVersion} is newer than supported version ${DATABASE_VERSION}.`
+    );
+  }
+
+  if (currentVersion < 1) {
+    await db.withTransactionAsync(async () => {
+      await migrateToV1(db);
+      await db.execAsync('PRAGMA user_version = 1');
+    });
+  }
+}
+
+export async function getDatabase(): Promise<SQLiteDatabase> {
+  if (database) return database;
+  if (initializationPromise) return initializationPromise;
+
+  initializationPromise = (async () => {
+    const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
+
+    await db.execAsync('PRAGMA foreign_keys = ON');
+    await db.execAsync('PRAGMA journal_mode = WAL');
+
+    await runMigrations(db);
+
+    database = db;
+    return db;
+  })();
+
+  try {
+    return await initializationPromise;
+  } catch (error) {
+    initializationPromise = null;
+    throw error;
+  }
+}

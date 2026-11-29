@@ -1,0 +1,122 @@
+import type { Account } from '@/types/account.types';
+import { getDatabase } from '../client';
+
+type AccountRow = {
+  id: string;
+  name: string;
+  type: Account['type'];
+  openingBalance: number;
+  currentBalance: number;
+  institution: string | null;
+  accountNumberLastFour: string | null;
+  color: string;
+  icon: string;
+  isArchived: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  version: number;
+  syncStatus: Account['syncStatus'];
+};
+
+function mapAccount(row: AccountRow): Account {
+  return {
+    ...row,
+    isArchived: Boolean(row.isArchived),
+  };
+}
+
+export const accountRepository = {
+  async getAll(includeArchived = false): Promise<Account[]> {
+    const db = await getDatabase();
+
+    const rows = await db.getAllAsync<AccountRow>(
+      `SELECT * FROM accounts
+       WHERE deletedAt IS NULL
+       ${includeArchived ? '' : 'AND isArchived = 0'}
+       ORDER BY name COLLATE NOCASE ASC`
+    );
+
+    return rows.map(mapAccount);
+  },
+
+  async getById(id: string): Promise<Account | null> {
+    const db = await getDatabase();
+
+    const row = await db.getFirstAsync<AccountRow>(
+      `SELECT * FROM accounts
+       WHERE id = ? AND deletedAt IS NULL`,
+      id
+    );
+
+    return row ? mapAccount(row) : null;
+  },
+
+  async create(account: Account): Promise<void> {
+    const db = await getDatabase();
+
+    await db.runAsync(
+      `INSERT INTO accounts (
+        id, name, type, openingBalance, currentBalance,
+        institution, accountNumberLastFour, color, icon,
+        isArchived, createdAt, updatedAt, deletedAt, version, syncStatus
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      account.id,
+      account.name,
+      account.type,
+      account.openingBalance,
+      account.currentBalance,
+      account.institution ?? null,
+      account.accountNumberLastFour ?? null,
+      account.color,
+      account.icon,
+      account.isArchived ? 1 : 0,
+      account.createdAt,
+      account.updatedAt,
+      account.deletedAt,
+      account.version,
+      account.syncStatus
+    );
+  },
+
+  async update(account: Account): Promise<void> {
+    const db = await getDatabase();
+
+    await db.runAsync(
+      `UPDATE accounts SET
+        name = ?, type = ?, openingBalance = ?, currentBalance = ?,
+        institution = ?, accountNumberLastFour = ?, color = ?,
+        icon = ?, isArchived = ?, updatedAt = ?, deletedAt = ?,
+        version = ?, syncStatus = ?
+       WHERE id = ?`,
+      account.name,
+      account.type,
+      account.openingBalance,
+      account.currentBalance,
+      account.institution ?? null,
+      account.accountNumberLastFour ?? null,
+      account.color,
+      account.icon,
+      account.isArchived ? 1 : 0,
+      account.updatedAt,
+      account.deletedAt,
+      account.version,
+      account.syncStatus,
+      account.id
+    );
+  },
+
+  async softDelete(id: string, updatedAt: string): Promise<void> {
+    const db = await getDatabase();
+
+    await db.runAsync(
+      `UPDATE accounts
+       SET deletedAt = ?, updatedAt = ?, version = version + 1,
+           syncStatus = 'pending'
+       WHERE id = ? AND deletedAt IS NULL`,
+      updatedAt,
+      updatedAt,
+      id
+    );
+  },
+};
