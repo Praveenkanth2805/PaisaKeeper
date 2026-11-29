@@ -1,36 +1,59 @@
-
 # PaisaKeeper
 
 **Your Money. Your Control.**
 
-PaisaKeeper is an offline-first personal finance tracker built with React Native, Expo and TypeScript. It helps users manage income, expenses, accounts and personal finances through a clean, responsive mobile experience.
+PaisaKeeper is an offline-first personal finance tracker built with React Native, Expo and TypeScript. It helps users manage income, expenses, accounts, budgets and savings goals through a simple mobile experience.
+
+**Copyright © 2026 Praveenkanth G. All rights reserved.**
 
 ## Features
 
-### Implemented
-- Dashboard with financial summaries
-- Income, expense and transfer transactions
-- Transaction management
-- Multiple account management
-- Account balance calculations
-- Budget management
-- Savings goals management
-- Financial reports and insights
-- Light, dark and system theme modes
-- Local SQLite database
-- Offline data storage
-- Safe area-aware mobile layouts
+### Dashboard
+- Financial overview
+- Income and expense summaries
+- Account balance overview
 
-### Planned
-- Bill reminders
-- Budget limit notifications
-- Savings goal reminders
-- Recurring transaction reminders
-- Local notification scheduling
-- Notification preferences
-- Data export (CSV, PDF and JSON)
-- Cloud backup and synchronization
-- Improved financial insights
+### Transactions
+- Add income transactions
+- Add expense transactions
+- Transfer money between accounts
+- View and manage transactions
+- Input validation
+
+### Account Management
+- Multiple financial accounts
+- Account balance tracking
+- Transaction-based balance updates
+
+### Budgets
+- Create and manage budgets
+- Track spending against budget limits
+
+### Savings Goals
+- Create savings goals
+- Track target amounts and contributions
+- Monitor savings progress
+
+### Reports & Insights
+- Financial reports
+- Income and expense analysis
+- Spending insights
+
+### Reminders & Notifications
+- Bill reminder management
+- Notification Centre
+- Local notification functionality
+
+### Personalization
+- Light theme
+- Dark theme
+- System theme
+
+### Local Data Storage
+- SQLite database
+- Offline-first architecture
+- No account registration required for local usage
+- Financial data stored on the device
 
 ## Tech Stack
 
@@ -46,13 +69,16 @@ PaisaKeeper is an offline-first personal finance tracker built with React Native
 | Lucide React Native | Icons |
 | Zod | Data validation |
 | date-fns | Date utilities |
+| Expo Notifications | Notifications |
 
 ## Requirements
 
 - Node.js 22.13+
 - npm
-- Android Studio or Expo Go
-- Android development environment for native builds
+- Git
+- Android device or Android Studio emulator
+
+For cloud-based Android builds, an Expo account and EAS CLI are also required.
 
 ## Installation
 
@@ -61,24 +87,12 @@ Clone the repository:
 ```bash
 git clone <your-repository-url>
 cd PaisaKeeper
-```
-
-Install dependencies:
-
-```bash
 npm install
-```
-
-Verify the project:
-
-```bash
-npx expo-doctor
-npx tsc --noEmit
 ```
 
 ## Development
 
-Start the Expo development server:
+Start the development server:
 
 ```bash
 npx expo start
@@ -90,102 +104,113 @@ Run on Android:
 npx expo start --android
 ```
 
-Run on iOS:
+Clear Metro cache:
 
 ```bash
-npx expo start --ios
+npx expo start --clear
 ```
 
-Run on web:
+## Validation
+
+Run TypeScript checks:
 
 ```bash
-npx expo start --web
+npx tsc --noEmit
 ```
+
+Run Expo Doctor:
+
+```bash
+npx expo-doctor
+```
+
+## Android Builds
+
+PaisaKeeper supports Android APK and AAB builds through Expo Application Services (EAS).
+
+### APK
+
+APK is used for direct installation and testing on Android devices.
+
+```bash
+npx eas-cli build --platform android --profile preview
+```
+
+### AAB
+
+AAB is used for Google Play Store distribution.
+
+```bash
+npx eas-cli build --platform android --profile production
+```
+
+Refer to [SETUP.md](SETUP.md) for complete development, testing and build instructions.
 
 ## Database
 
 PaisaKeeper uses Expo SQLite for local data persistence.
 
-- Database name: `paisakeeper.db`
-- Database version: `1`
-- Migration-based schema management
-- Foreign key constraints enabled
-- WAL journal mode enabled
+| Setting | Value |
+|---|---|
+| Database name | `paisakeeper.db` |
+| Storage | Local device |
+| Architecture | Offline-first |
+| Cloud synchronization | Not implemented |
 
-### Current Tables
+Financial amounts are stored as integer paise to avoid floating-point precision errors.
 
-- `accounts` – Stores financial accounts and balances.
-- `transactions` – Stores income, expenses and transfers.
-
-All financial amounts are stored as integer paise to avoid floating-point precision errors.
-
-### Data Storage
+### Data Privacy
 
 - Financial data is stored locally on the device.
-- Cloud synchronization is not implemented.
-- Clearing app data or uninstalling the app may result in local data loss.
+- Cloud synchronization is not available.
+- Automatic cloud backup is not available.
+- Clearing app data or uninstalling the application may result in permanent local data loss.
 
-## Notifications
+Users should maintain their own backups of important financial information.
 
-`expo-notifications` is installed and configured as an Expo plugin.
-
-Notification functionality is not implemented yet.
-
-Planned notification features:
-
-- Budget alerts
-- Savings reminders
-- Recurring transaction reminders
-- Bill payment reminders
-
-The initial notification implementation is planned to use local notifications without requiring a backend service.
-
-## Project Configuration
+## App Configuration
 
 | Setting | Value |
 |---|---|
 | App name | PaisaKeeper |
-| Slug | paisakeeper |
-| Scheme | paisakeeper |
+| Slug | `paisakeeper` |
+| Version | 1.0.0 |
 | Android package | `com.paisakeeper.finance` |
 | iOS Bundle ID | `com.paisakeeper.finance` |
-| Version | 1.0.0 |
+| Currency | INR |
+| Timezone | Asia/Kolkata |
 
-## Development Scripts
+## Project Documentation
 
-| Command | Description |
-|---|---|
-| `npm start` | Start Expo |
-| `npm run android` | Start Android |
-| `npm run ios` | Start iOS |
-| `npm run web` | Start web |
-| `npm run typecheck` | Run TypeScript checks |
-| `npm run doctor` | Run Expo Doctor |
+- [Development & Build Setup](SETUP.md)
 
 ## Current Limitations
 
-- Cloud sync is not available.
-- Notification scheduling is not implemented.
+- Cloud synchronization is not available.
 - Automatic cloud backup is not available.
-- Data is currently stored on the local device.
+- CSV, PDF and JSON data export is not available.
+- Data is stored locally and may be lost if application data is cleared or the app is uninstalled.
 
 ## Roadmap
 
 - [x] Core SQLite database
 - [x] Account management
-- [x] Transaction management
+- [x] Income, expense and transfer transactions
 - [x] Dashboard and financial summaries
 - [x] Budget management
 - [x] Savings goals
 - [x] Reports and insights
 - [x] Theme support
-- [ ] Notification service
-- [ ] Bill reminder management
-- [ ] Budget and savings alerts
-- [ ] Recurring transaction reminders
+- [x] Bill reminder management
+- [x] Notification Centre
 - [ ] Data export
+- [ ] Optional cloud backup
 - [ ] Cloud synchronization
 
-## License
+## License & Copyright
 
-No license has been specified yet.
+Copyright © 2026 Praveenkanth G. All rights reserved.
+
+PaisaKeeper is proprietary software. All rights are reserved by the copyright owner.
+
+No permission is granted to copy, modify, distribute, sublicense or commercially use this software without prior written permission from the copyright owner.
