@@ -41,7 +41,8 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14
+    gap: 14,
+    marginBottom: 22
   },
   content: {
     flex: 1,
