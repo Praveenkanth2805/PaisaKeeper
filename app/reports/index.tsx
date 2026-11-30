@@ -54,7 +54,7 @@ export default function ReportsScreen() {
       <AppHeader title="Reports" subtitle="Understand where your money goes." showBack />
       <View style={styles.monthPicker}>
         <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.monthButton}>
-          <Text style={styles.arrow}>â€¹</Text>
+          <Text style={styles.arrow}>‹</Text>
         </TouchableOpacity>
         <Text style={styles.monthText}>{monthLabel(month)}</Text>
         <TouchableOpacity
@@ -62,7 +62,7 @@ export default function ReportsScreen() {
           style={styles.monthButton}
           disabled={month >= new Date().toISOString().slice(0, 7)}
         >
-          <Text style={styles.arrow}>â€º</Text>
+          <Text style={styles.arrow}>›</Text>
         </TouchableOpacity>
       </View>
       {loading ? <Text style={styles.muted}>Loading report...</Text> : report && (

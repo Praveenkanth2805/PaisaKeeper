@@ -92,7 +92,7 @@ export default function BudgetsScreen() {
           autoCapitalize="none"
           style={styles.input}
         />
-        <Text style={styles.label}>Monthly limit (â‚¹)</Text>
+        <Text style={styles.label}>Monthly limit (₹)</Text>
         <TextInput
           value={amount}
           onChangeText={setAmount}
@@ -129,7 +129,7 @@ export default function BudgetsScreen() {
               }]} />
             </View>
             <Text style={styles.muted}>
-              {percent}% used {ratio > 1 ? "Â· Budget exceeded" : ""}
+              {percent}% used {ratio > 1 ? "· Budget exceeded" : ""}
             </Text>
           </View>
         );

@@ -188,7 +188,7 @@ export default function AccountsScreen() {
             maxLength={40}
           />
 
-          <Text style={styles.fieldLabel}>Opening balance (â‚¹)</Text>
+          <Text style={styles.fieldLabel}>Opening balance (₹)</Text>
           <TextInput
             value={openingBalance}
             onChangeText={setOpeningBalance}
@@ -248,8 +248,8 @@ export default function AccountsScreen() {
               <Text style={styles.accountName}>{account.name}</Text>
               <Text style={styles.accountMeta}>
                 {ACCOUNT_TYPES.find((type) => type.value === account.type)?.label ?? account.type}
-                {account.institution ? ` Â· ${account.institution}` : ''}
-                {account.accountNumberLastFour ? ` Â· â€¢â€¢â€¢â€¢ ${account.accountNumberLastFour}` : ''}
+                {account.institution ? ` · ${account.institution}` : ''}
+                {account.accountNumberLastFour ? ` · •••• ${account.accountNumberLastFour}` : ''}
               </Text>
               <Text style={styles.accountBalance}>{formatMoney(account.currentBalance)}</Text>
             </View>
@@ -258,7 +258,7 @@ export default function AccountsScreen() {
               hitSlop={10}
               style={styles.moreButton}
             >
-              <Text style={styles.moreButtonText}>â€¢â€¢â€¢</Text>
+              <Text style={styles.moreButtonText}>•••</Text>
             </Pressable>
           </View>
         ))
