@@ -24,6 +24,8 @@ type AccountState = {
   updateAccount: (id: string, updates: Partial<NewAccountInput>) => Promise<void>;
   archiveAccount: (id: string) => Promise<void>;
   refreshBalances: () => Promise<void>;
+  restoreAccount: (id: string) => Promise<void>;
+  deleteAccount: (id: string) => Promise<void>;
 };
 
 let hydrationPromise: Promise<void> | null = null;
@@ -34,6 +36,10 @@ function createId(): string {
     const value = char === 'x' ? random : (random & 3) | 8;
     return value.toString(16);
   });
+}
+
+function normalizeAccountName(name: string): string {
+  return name.trim().toLocaleLowerCase();
 }
 
 export const useAccountStore = create<AccountState>((set, get) => ({
@@ -72,11 +78,19 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   addAccount: async (input) => {
     await get().hydrate();
 
-    const name = input.name.trim();
-    if (!name) throw new Error('Account name is required');
-    if (!Number.isSafeInteger(input.openingBalance)) {
-      throw new Error('Opening balance must be an integer amount in paise');
-    }
+const name = input.name.trim();
+if (!name) throw new Error('Account name is required');
+
+const duplicate = get().accounts.some(
+  (account) => normalizeAccountName(account.name) === normalizeAccountName(name)
+);
+if (duplicate) {
+  throw new Error('An account with this name already exists.');
+}
+
+if (!Number.isSafeInteger(input.openingBalance)) {
+  throw new Error('Opening balance must be an integer amount in paise');
+}
 
     const now = new Date().toISOString();
 
@@ -111,6 +125,18 @@ export const useAccountStore = create<AccountState>((set, get) => ({
 
     const existing = get().accounts.find((account) => account.id === id);
     if (!existing) throw new Error('Account not found');
+  const updatedName = updates.name?.trim() || existing.name;
+
+const duplicate = get().accounts.some(
+  (account) =>
+    account.id !== id &&
+    normalizeAccountName(account.name) === normalizeAccountName(updatedName)
+);
+
+if (duplicate) {
+  throw new Error('An account with this name already exists.');
+}
+
 
     const updated: Account = {
       ...existing,
@@ -137,28 +163,81 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }));
   },
 
-  archiveAccount: async (id) => {
-    await get().hydrate();
+archiveAccount: async (id) => {
+  await get().hydrate();
+  await get().refreshBalances();
 
-    const existing = get().accounts.find((account) => account.id === id);
-    if (!existing) throw new Error('Account not found');
+  const existing = get().accounts.find((account) => account.id === id);
+  if (!existing) throw new Error("Account not found");
+  if (existing.isArchived) throw new Error("Account is already archived");
+  if (existing.currentBalance !== 0) {
+    throw new Error("Only accounts with a zero balance can be archived. Transfer the remaining balance first.");
+  }
 
-    const updated: Account = {
-      ...existing,
-      isArchived: true,
-      updatedAt: new Date().toISOString(),
-      version: existing.version + 1,
-      syncStatus: 'pending',
-    };
+  const updated: Account = {
+    ...existing,
+    isArchived: true,
+    updatedAt: new Date().toISOString(),
+    version: existing.version + 1,
+    syncStatus: "pending",
+  };
 
-    await accountRepository.update(updated);
+  await accountRepository.update(updated);
 
-    set((state) => ({
-      accounts: state.accounts.map((account) =>
-        account.id === id ? updated : account
-      ),
-    }));
-  },
+  set((state) => ({
+    accounts: state.accounts.map((account) =>
+      account.id === id ? updated : account
+    ),
+  }));
+},
+
+restoreAccount: async (id) => {
+  await get().hydrate();
+
+  const existing = get().accounts.find((account) => account.id === id);
+  if (!existing) throw new Error("Account not found");
+  if (!existing.isArchived) throw new Error("Account is not archived");
+
+  const updated: Account = {
+    ...existing,
+    isArchived: false,
+    updatedAt: new Date().toISOString(),
+    version: existing.version + 1,
+    syncStatus: "pending",
+  };
+
+  await accountRepository.update(updated);
+
+  set((state) => ({
+    accounts: state.accounts.map((account) =>
+      account.id === id ? updated : account
+    ),
+  }));
+},
+
+deleteAccount: async (id) => {
+  await get().hydrate();
+  await get().refreshBalances();
+
+  const existing = get().accounts.find((account) => account.id === id);
+  if (!existing) throw new Error("Account not found");
+  if (!existing.isArchived) throw new Error("Archive the account before deleting it");
+  if (existing.currentBalance !== 0) {
+    throw new Error("Only zero-balance accounts can be deleted.");
+  }
+
+  const hasTransactions = await accountRepository.hasTransactions(id);
+  if (hasTransactions) {
+    throw new Error("This account has transaction history. It cannot be permanently deleted. Keep it archived instead.");
+  }
+
+  const now = new Date().toISOString();
+  await accountRepository.softDelete(id, now);
+
+  set((state) => ({
+    accounts: state.accounts.filter((account) => account.id !== id),
+  }));
+},
 
   refreshBalances: async () => {
     await initializeDatabase();

@@ -106,6 +106,17 @@ export const accountRepository = {
     );
   },
 
+  async hasTransactions(id: string): Promise<boolean> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ count: number }>(
+    `SELECT COUNT(*) as count FROM transactions
+     WHERE accountId = ? OR destinationAccountId = ?`,
+    id,
+    id
+  );
+  return (row?.count ?? 0) > 0;
+},
+
   async softDelete(id: string, updatedAt: string): Promise<void> {
     const db = await getDatabase();
 

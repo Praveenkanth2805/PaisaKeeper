@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useAccountStore } from "@/store/account.store";
 import type { Account } from "@/types/account.types";
+import { ConfirmModal } from "@/components/common/ConfirmModal"; 
 
 const ACCOUNT_TYPES: { label: string; value: Account["type"]; color: string; icon: string }[] = [
   { label: "Cash", value: "cash", color: "#16A34A", icon: "wallet" },
@@ -38,15 +39,23 @@ export default function AccountsScreen() {
   const isLoading = useAccountStore((state) => state.isLoading);
   const hydrate = useAccountStore((state) => state.hydrate);
   const addAccount = useAccountStore((state) => state.addAccount);
+  const updateAccount = useAccountStore((state) => state.updateAccount);
   const archiveAccount = useAccountStore((state) => state.archiveAccount);
-
+const restoreAccount = useAccountStore((state) => state.restoreAccount);
+const deleteAccount = useAccountStore((state) => state.deleteAccount);
   const [showForm, setShowForm] = useState(false);
+  const [selectedMenuAccount, setSelectedMenuAccount] = useState<Account | null>(null);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [name, setName] = useState("");
+  const [nameError, setNameError] = useState("");
   const [openingBalance, setOpeningBalance] = useState("0");
   const [institution, setInstitution] = useState("");
   const [lastFour, setLastFour] = useState("");
   const [selectedType, setSelectedType] = useState<Account["type"]>("cash");
   const [saving, setSaving] = useState(false);
+const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
+const [confirmAction, setConfirmAction] = useState<"archive" | "delete" | null>(null);
+const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
     hydrate().catch((error) => {
@@ -55,49 +64,83 @@ export default function AccountsScreen() {
   }, [hydrate]);
 
   const activeAccounts = accounts.filter((account) => !account.isArchived);
+  const archivedAccounts = accounts.filter((account) => account.isArchived);
   const totalBalance = activeAccounts.reduce(
     (total, account) => total + account.currentBalance,
     0
   );
 
-  const resetForm = () => {
-    setName("");
-    setOpeningBalance("0");
-    setInstitution("");
-    setLastFour("");
-    setSelectedType("cash");
-  };
+const resetForm = () => {
+  setName("");
+  setNameError("");
+  setOpeningBalance("0");
+  setInstitution("");
+  setLastFour("");
+  setSelectedType("cash");
+  setEditingAccount(null);
+};
+
+const openEditAccount = (account: Account) => {
+  setEditingAccount(account);
+  setName(account.name);
+  setInstitution(account.institution ?? "");
+  setLastFour(account.accountNumberLastFour ?? "");
+  setSelectedType(account.type);
+  setOpeningBalance(String(account.openingBalance / 100));
+  setShowForm(true);
+};
+
 
   const closeForm = () => {
     if (saving) return;
     setShowForm(false);
   };
 
-  const handleAddAccount = async () => {
-    const parsedBalance = Number(openingBalance);
+const handleAddAccount = async () => {
+  const parsedBalance = Number(openingBalance);
 
-    if (!name.trim()) {
-      Alert.alert("Missing name", "Enter an account name.");
-      return;
-    }
+  const trimmedName = name.trim();
 
-    if (!Number.isFinite(parsedBalance) || parsedBalance < 0) {
-      Alert.alert("Invalid balance", "Enter a valid opening balance.");
-      return;
-    }
+if (!trimmedName) {
+  setNameError("Account name is required.");
+  return;
+}
 
-    const balanceInPaise = Math.round(parsedBalance * 100);
+const duplicate = accounts.some(
+  (account) =>
+    account.id !== editingAccount?.id &&
+    account.name.trim().toLowerCase() === trimmedName.toLowerCase()
+);
 
-    if (!Number.isSafeInteger(balanceInPaise)) {
-      Alert.alert("Invalid balance", "The amount is too large.");
-      return;
-    }
+if (duplicate) {
+  setNameError("An account with this name already exists.");
+  return;
+}
 
-    const typeConfig = ACCOUNT_TYPES.find((item) => item.value === selectedType)!;
+setNameError("");
 
-    setSaving(true);
-
-    try {
+  if (!editingAccount && (!Number.isFinite(parsedBalance) || parsedBalance < 0)) {
+    Alert.alert("Invalid balance", "Enter a valid opening balance.");
+    return;
+  }
+  const balanceInPaise = Math.round(parsedBalance * 100);
+  if (!editingAccount && !Number.isSafeInteger(balanceInPaise)) {
+    Alert.alert("Invalid balance", "The amount is too large.");
+    return;
+  }
+  const typeConfig = ACCOUNT_TYPES.find((item) => item.value === selectedType)!;
+  setSaving(true);
+  try {
+    if (editingAccount) {
+      await updateAccount(editingAccount.id, {
+        name: name.trim(),
+        type: selectedType,
+        institution: institution.trim() || null,
+        accountNumberLastFour: lastFour.trim() || null,
+        color: typeConfig.color,
+        icon: typeConfig.icon,
+      });
+    } else {
       await addAccount({
         name: name.trim(),
         type: selectedType,
@@ -107,34 +150,72 @@ export default function AccountsScreen() {
         color: typeConfig.color,
         icon: typeConfig.icon,
       });
-
-      resetForm();
-      setShowForm(false);
-    } catch (error) {
-      Alert.alert("Unable to save", error instanceof Error ? error.message : "Please try again.");
-    } finally {
-      setSaving(false);
     }
-  };
+    resetForm();
+    setShowForm(false);
+  } catch (error) {
+    Alert.alert("Unable to save", error instanceof Error ? error.message : "Please try again.");
+  } finally {
+    setSaving(false);
+  }
+};
 
-  const confirmArchive = (account: Account) => {
+const confirmArchive = (account: Account) => {
+  if (account.currentBalance !== 0) {
     Alert.alert(
-      "Archive account",
-      `Do you want to archive "${account.name}"? Its transactions will remain saved.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Archive",
-          style: "destructive",
-          onPress: () => {
-            archiveAccount(account.id).catch((error) => {
-              Alert.alert("Unable to archive", error instanceof Error ? error.message : "Please try again.");
-            });
-          },
-        },
-      ]
+      "Cannot archive account",
+      "Transfer the remaining balance first. Only zero-balance accounts can be archived."
     );
-  };
+    return;
+  }
+  setSelectedAccount(account);
+  setConfirmAction("archive");
+};
+
+const confirmDelete = (account: Account) => {
+  setSelectedAccount(account);
+  setConfirmAction("delete");
+};
+
+const closeConfirmation = () => {
+  if (processing) return;
+  setSelectedAccount(null);
+  setConfirmAction(null);
+};
+
+const handleConfirmAction = async () => {
+  if (!selectedAccount || !confirmAction || processing) return;
+
+  setProcessing(true);
+  try {
+    if (confirmAction === "archive") {
+      await archiveAccount(selectedAccount.id);
+    } else {
+      await deleteAccount(selectedAccount.id);
+    }
+
+    setSelectedAccount(null);
+    setConfirmAction(null);
+  } catch (error) {
+    Alert.alert(
+      confirmAction === "archive" ? "Unable to archive" : "Unable to delete",
+      error instanceof Error ? error.message : "Please try again."
+    );
+  } finally {
+    setProcessing(false);
+  }
+};
+
+const handleRestore = async (account: Account) => {
+  try {
+    await restoreAccount(account.id);
+  } catch (error) {
+    Alert.alert(
+      "Unable to restore",
+      error instanceof Error ? error.message : "Please try again."
+    );
+  }
+};
 
   if (isLoading && !accounts.length) {
     return (
@@ -191,7 +272,7 @@ export default function AccountsScreen() {
                 <Text style={styles.accountBalance}>{formatMoney(account.currentBalance)}</Text>
               </View>
               <Pressable
-                onPress={() => confirmArchive(account)}
+                onPress={() => setSelectedMenuAccount(account)}
                 hitSlop={10}
                 style={styles.moreButton}
               >
@@ -200,6 +281,55 @@ export default function AccountsScreen() {
             </View>
           ))
         )}
+        
+        {archivedAccounts.length > 0 && (
+  <View style={styles.archivedSection}>
+    <View style={styles.sectionHeader}>
+      <View>
+        <Text style={styles.sectionTitle}>Archived accounts</Text>
+        <Text style={styles.sectionSubtitle}>
+          {archivedAccounts.length} archived accounts
+        </Text>
+      </View>
+    </View>
+
+    {archivedAccounts.map((account) => (
+      <View key={account.id} style={styles.accountCard}>
+        <View style={[styles.accountIcon, { backgroundColor: `${account.color}18` }]}>
+          <View style={[styles.iconDot, { backgroundColor: account.color }]} />
+        </View>
+
+        <View style={styles.accountInfo}>
+          <Text style={styles.accountName}>{account.name}</Text>
+          <Text style={styles.accountMeta}>
+            {ACCOUNT_TYPES.find((type) => type.value === account.type)?.label ?? account.type}
+            {account.institution ? ` · ${account.institution}` : ""}
+          </Text>
+          <Text style={styles.accountBalance}>
+            {formatMoney(account.currentBalance)}
+          </Text>
+        </View>
+
+        <View style={styles.archivedActions}>
+          <Pressable
+            style={styles.restoreButton}
+            onPress={() => handleRestore(account)}
+          >
+            <Text style={styles.restoreButtonText}>Restore</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.deleteButton}
+            onPress={() => confirmDelete(account)}
+          >
+            <Text style={styles.deleteButtonText}>Delete</Text>
+          </Pressable>
+        </View>
+      </View>
+    ))}
+  </View>
+)}
+
       </ScrollView>
 
       <Modal
@@ -223,8 +353,8 @@ export default function AccountsScreen() {
 
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>New account</Text>
-                <Text style={styles.modalSubtitle}>Add a place to manage your money</Text>
+                <Text style={styles.modalTitle}> {editingAccount ? "Edit account" : "New account"}</Text>
+                <Text style={styles.modalSubtitle}>{editingAccount ? "Update your account details" : "Add a place to manage your money"}</Text>
               </View>
               <Pressable
                 style={styles.closeButton}
@@ -265,25 +395,33 @@ export default function AccountsScreen() {
                 ))}
               </View>
 
-              <Text style={styles.fieldLabel}>Account name</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="e.g. Personal Savings"
-                placeholderTextColor="#94A3B8"
-                style={styles.input}
-                maxLength={40}
-              />
+<Text style={styles.fieldLabel}>Account name</Text>
+<TextInput
+  value={name}
+  onChangeText={(value) => {
+    setName(value);
+    setNameError("");
+  }}
+  placeholder="e.g. Personal Savings"
+  placeholderTextColor="#94A3B8"
+  style={[styles.input, nameError ? styles.inputError : null]}
+  maxLength={40}
+/>
+{nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
 
-              <Text style={styles.fieldLabel}>Opening balance (₹)</Text>
-              <TextInput
-                value={openingBalance}
-                onChangeText={setOpeningBalance}
-                placeholder="0.00"
-                placeholderTextColor="#94A3B8"
-                keyboardType="decimal-pad"
-                style={styles.input}
-              />
+{!editingAccount && (
+  <>
+    <Text style={styles.fieldLabel}>Opening balance (₹)</Text>
+    <TextInput
+      value={openingBalance}
+      onChangeText={setOpeningBalance}
+      placeholder="0.00"
+      placeholderTextColor="#94A3B8"
+      keyboardType="decimal-pad"
+      style={styles.input}
+    />
+  </>
+)}
 
               <Text style={styles.fieldLabel}>Bank / Institution (optional)</Text>
               <TextInput
@@ -314,13 +452,78 @@ export default function AccountsScreen() {
                 {saving ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.saveButtonText}>Save account</Text>
+                  <Text style={styles.saveButtonText}>{editingAccount ? "Save changes" : "Save account"}</Text>
                 )}
               </Pressable>
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <ConfirmModal
+  visible={!!selectedAccount && !!confirmAction}
+  title={
+    confirmAction === "archive"
+      ? "Archive account?"
+      : "Delete account?"
+  }
+  message={
+    confirmAction === "archive"
+      ? `Are you sure you want to archive "${selectedAccount?.name}"? You can restore it anytime.`
+      : `Are you sure you want to delete "${selectedAccount?.name}"? Accounts with transaction history cannot be deleted.`
+  }
+  confirmText={confirmAction === "archive" ? "Archive" : "Delete"}
+  variant={confirmAction === "archive" ? "warning" : "danger"}
+  icon={confirmAction === "archive" ? "warning" : "trash"}
+  loading={processing}
+  onConfirm={handleConfirmAction}
+  onCancel={closeConfirmation}
+/>
+
+<Modal
+  visible={!!selectedMenuAccount}
+  transparent
+  animationType="fade"
+  onRequestClose={() => setSelectedMenuAccount(null)}
+  statusBarTranslucent
+>
+  <View style={styles.menuOverlay}>
+    <Pressable
+      style={styles.menuBackdrop}
+      onPress={() => setSelectedMenuAccount(null)}
+    />
+    <View style={styles.menuCard}>
+      <Text style={styles.menuTitle}>{selectedMenuAccount?.name}</Text>
+      <Pressable
+        style={styles.menuAction}
+        onPress={() => {
+          const account = selectedMenuAccount;
+          setSelectedMenuAccount(null);
+          if (account) openEditAccount(account);
+        }}
+      >
+        <Text style={styles.menuActionText}>Edit account</Text>
+      </Pressable>
+      <Pressable
+        style={styles.menuAction}
+        onPress={() => {
+          const account = selectedMenuAccount;
+          setSelectedMenuAccount(null);
+          if (account) confirmArchive(account);
+        }}
+      >
+        <Text style={styles.menuDangerText}>Archive account</Text>
+      </Pressable>
+      <Pressable
+        style={styles.menuCancel}
+        onPress={() => setSelectedMenuAccount(null)}
+      >
+        <Text style={styles.menuCancelText}>Cancel</Text>
+      </Pressable>
+    </View>
+  </View>
+</Modal>
+
     </>
   );
 }
@@ -371,4 +574,89 @@ const styles = StyleSheet.create({
   saveButton: { backgroundColor: "#2456C5", borderRadius: 13, alignItems: "center", justifyContent: "center", paddingVertical: 14, marginTop: 20 },
   disabledButton: { opacity: 0.6 },
   saveButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
+  archivedSection: {
+  marginTop: 28,
+  marginBottom: 20,
+},
+archivedActions: {
+  alignItems: "flex-end",
+  gap: 8,
+},
+restoreButton: {
+  backgroundColor: "#E7EEFF",
+  paddingHorizontal: 12,
+  paddingVertical: 7,
+  borderRadius: 9,
+},
+restoreButtonText: {
+  color: "#2456C5",
+  fontSize: 11,
+  fontWeight: "700",
+},
+deleteButton: {
+  paddingHorizontal: 12,
+  paddingVertical: 5,
+},
+deleteButtonText: {
+  color: "#DC2626",
+  fontSize: 11,
+  fontWeight: "700",
+},
+menuOverlay: {
+  flex: 1,
+  justifyContent: "flex-end",
+},
+menuBackdrop: {
+  ...StyleSheet.absoluteFill,
+  backgroundColor: "rgba(15, 23, 42, 0.45)",
+},
+menuCard: {
+  backgroundColor: "#FFFFFF",
+  borderTopLeftRadius: 24,
+  borderTopRightRadius: 24,
+  padding: 20,
+  paddingBottom: Platform.OS === "ios" ? 32 : 24,
+},
+menuTitle: {
+  color: "#0F172A",
+  fontSize: 16,
+  fontWeight: "700",
+  marginBottom: 12,
+},
+menuAction: {
+  paddingVertical: 15,
+  borderBottomWidth: 1,
+  borderBottomColor: "#EDF1F7",
+},
+menuActionText: {
+  color: "#0F172A",
+  fontSize: 14,
+  fontWeight: "600",
+},
+menuDangerText: {
+  color: "#DC2626",
+  fontSize: 14,
+  fontWeight: "600",
+},
+menuCancel: {
+  marginTop: 12,
+  paddingVertical: 14,
+  alignItems: "center",
+  backgroundColor: "#F1F5F9",
+  borderRadius: 12,
+},
+menuCancelText: {
+  color: "#475569",
+  fontSize: 14,
+  fontWeight: "600",
+},
+inputError: {
+  borderColor: "#DC2626",
+},
+errorText: {
+  color: "#DC2626",
+  fontSize: 12,
+  marginTop: -4,
+},
+
 });
