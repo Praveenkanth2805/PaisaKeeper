@@ -83,8 +83,11 @@ export default function SettingsScreen() {
       setPreferences((previous) =>
         previous ? { ...previous, budgetAlertsEnabled: enabled } : previous
       );
-    } catch {
-      Alert.alert("Unable to update setting", "Please try again.");
+    } catch (error) {
+      const message =
+    error instanceof Error ? error.message : String(error);
+
+  Alert.alert("Unable to update setting", message);
     } finally {
       setSavingAlerts(false);
     }

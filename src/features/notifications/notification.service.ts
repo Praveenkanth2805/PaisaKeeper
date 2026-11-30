@@ -1,6 +1,11 @@
 
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import Constants, { ExecutionEnvironment } from "expo-constants";
+
+const isExpoGo =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+  Constants.appOwnership === "expo";
 
 export type LocalNotificationInput = {
   title: string;
@@ -21,7 +26,7 @@ if (Platform.OS !== "web") {
 }
 
 export async function configureNotificationChannel(): Promise<void> {
-  if (Platform.OS !== "android") return;
+  if (Platform.OS !== "android" || isExpoGo) return;
 
   await Notifications.setNotificationChannelAsync("reminders", {
     name: "Reminders",
@@ -69,7 +74,7 @@ export async function scheduleLocalNotification(
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: input.date,
-      ...(Platform.OS === "android" ? { channelId: "reminders" } : {})
+      ...(Platform.OS === "android" && !isExpoGo ? { channelId: "reminders" } : {})
     }
   });
 }
