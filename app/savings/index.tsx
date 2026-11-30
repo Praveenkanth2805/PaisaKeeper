@@ -165,7 +165,7 @@ export default function SavingsScreen() {
                   <View style={[styles.progress, { width: `${percent}%` }]} />
                 </View>
                 <Text style={styles.muted}>
-                  {percent}% complete Â· {formatCurrency(remaining)} remaining
+                  {percent}% complete · {formatCurrency(remaining)} remaining
                 </Text>
                 {remaining > 0 && (
                   <>
@@ -175,7 +175,7 @@ export default function SavingsScreen() {
                         ...current,
                         [goal.id]: value
                       }))}
-                      placeholder="Contribution amount (â‚¹)"
+                      placeholder="Contribution amount (₹)"
                       placeholderTextColor="#94A3B8"
                       keyboardType="decimal-pad"
                       style={[styles.input, styles.inputSpacing]}
@@ -229,7 +229,7 @@ export default function SavingsScreen() {
               editable={!saving}
             />
 
-            <Text style={styles.label}>Target amount (â‚¹)</Text>
+            <Text style={styles.label}>Target amount (₹)</Text>
             <TextInput
               value={target}
               onChangeText={setTarget}

@@ -136,7 +136,7 @@ export default function BudgetsScreen() {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <AppHeader
           title="Budgets"
-          subtitle={`Monthly spending limits Â· ${formatMonth(currentMonth)}`}
+          subtitle={`Monthly spending limits · ${formatMonth(currentMonth)}`}
           showBack
         />
 
@@ -240,14 +240,14 @@ export default function BudgetsScreen() {
                         selected && styles.categoryTextActive,
                         alreadyExists && styles.disabledText
                       ]}>
-                        {category.name}{alreadyExists ? " Â· Added" : ""}
+                        {category.name}{alreadyExists ? " · Added" : ""}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
 
-              <Text style={styles.label}>Monthly limit (â‚¹)</Text>
+              <Text style={styles.label}>Monthly limit (₹)</Text>
               <TextInput
                 value={amount}
                 onChangeText={setAmount}
