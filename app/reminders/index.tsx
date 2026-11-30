@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   Alert, Modal, Platform, ScrollView, StyleSheet, Text,
@@ -47,6 +48,7 @@ export default function RemindersScreen() {
   const [beforeDays, setBeforeDays] = useState("1");
   const [frequency, setFrequency] = useState<RepeatFrequency>("once");
   const [saving, setSaving] = useState(false);
+  const [formVisible, setFormVisible] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerMode, setPickerMode] = useState<"date" | "time">("date");
   const [pickerValue, setPickerValue] = useState(() => new Date());
@@ -58,6 +60,16 @@ export default function RemindersScreen() {
   useEffect(() => {
     load();
   }, []);
+
+  function openForm() {
+    setTitle("");
+    setAmount("");
+    setDueDate(formatDate(new Date()));
+    setTime("09:00");
+    setBeforeDays("1");
+    setFrequency("once");
+    setFormVisible(true);
+  }
 
   function openPicker(mode: "date" | "time") {
     setPickerMode(mode);
@@ -98,8 +110,7 @@ export default function RemindersScreen() {
       const reminder = await billReminderRepository.getById(id);
       if (reminder) await scheduleBillReminder(reminder);
 
-      setTitle("");
-      setAmount("");
+      setFormVisible(false);
       await load();
       Alert.alert("Saved", "Bill reminder has been created.");
     } catch (error) {
@@ -146,72 +157,221 @@ export default function RemindersScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={styles.listScroll}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         <ScreenBackButton />
         <Text style={styles.title}>Bill Reminders</Text>
         <Text style={styles.subtitle}>Keep track of upcoming payments.</Text>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>New reminder</Text>
-          <TextInput value={title} onChangeText={setTitle} placeholder="Bill name" placeholderTextColor={colors.textMuted} style={styles.input} />
-          <TextInput value={amount} onChangeText={setAmount} placeholder="Amount in ₹" placeholderTextColor={colors.textMuted} keyboardType="decimal-pad" style={styles.input} />
-
-          <Text style={styles.label}>Due date</Text>
-          <TouchableOpacity onPress={() => openPicker("date")} style={styles.pickerButton}>
-            <Text style={styles.pickerText}>{dueDate}</Text>
-            <Text style={styles.pickerHint}>Choose date</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.label}>Reminder time</Text>
-          <TouchableOpacity onPress={() => openPicker("time")} style={styles.pickerButton}>
-            <Text style={styles.pickerText}>{time}</Text>
-            <Text style={styles.pickerHint}>Choose time</Text>
-          </TouchableOpacity>
-
-          <TextInput value={beforeDays} onChangeText={setBeforeDays} placeholder="Remind before days" placeholderTextColor={colors.textMuted} keyboardType="number-pad" style={styles.input} />
-
-          <Text style={styles.label}>Repeat</Text>
-          <View style={styles.frequencyRow}>
-            {frequencies.map((item) => (
-              <TouchableOpacity key={item.value} onPress={() => setFrequency(item.value)} style={[styles.frequency, frequency === item.value && styles.frequencySelected]}>
-                <Text style={[styles.frequencyText, frequency === item.value && styles.frequencyTextSelected]}>{item.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TouchableOpacity disabled={saving} onPress={addReminder} style={[styles.addButton, saving && styles.disabled]}>
-            <Text style={styles.addButtonText}>{saving ? "Saving..." : "Add reminder"}</Text>
-          </TouchableOpacity>
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryLabel}>Your reminders</Text>
+          <Text style={styles.summaryCount}>{items.length}</Text>
+          <Text style={styles.summaryHint}>
+            {items.filter((item) => item.isEnabled).length} active reminders
+          </Text>
         </View>
 
-        <Text style={styles.sectionTitle}>Your reminders</Text>
         {items.length === 0 ? (
-          <View style={styles.card}><Text style={styles.empty}>No bill reminders yet.</Text></View>
-        ) : items.map((item) => (
-          <View key={item.id} style={styles.card}>
-            <View style={styles.itemHeader}>
-              <View style={styles.itemInfo}>
-                <Text style={styles.itemTitle}>{item.title}</Text>
-                <Text style={styles.muted}>₹{(item.amount / 100).toFixed(2)} · {item.dueDate}</Text>
-                <Text style={styles.muted}>{item.reminderTime} · {item.repeatFrequency}</Text>
-              </View>
-              <View style={styles.actions}>
-                <TouchableOpacity onPress={() => toggleReminder(item)}>
-                  <Text style={styles.action}>{item.isEnabled ? "On" : "Off"}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => removeReminder(item)}>
-                  <Text style={styles.delete}>Delete</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyIcon}>🔔</Text>
+            <Text style={styles.emptyTitle}>No reminders yet</Text>
+            <Text style={styles.empty}>
+              Add your first bill reminder to stay on top of upcoming payments.
+            </Text>
           </View>
-        ))}
+        ) : (
+          <View style={styles.listSection}>
+            {items.map((item) => (
+              <View key={item.id} style={styles.card}>
+                <View style={styles.itemHeader}>
+                  <View style={styles.itemInfo}>
+                    <Text style={styles.itemTitle}>{item.title}</Text>
+                    <Text style={styles.amountText}>
+                      ₹{(item.amount / 100).toFixed(2)}
+                    </Text>
+                    <Text style={styles.muted}>Due: {item.dueDate}</Text>
+                    <Text style={styles.muted}>
+                      {item.reminderTime} · {item.repeatFrequency}
+                    </Text>
+                  </View>
+                  <View style={styles.actions}>
+                    <TouchableOpacity
+                      onPress={() => toggleReminder(item)}
+                      style={[
+                        styles.statusButton,
+                        item.isEnabled && styles.statusEnabled
+                      ]}
+                    >
+                      <Text style={[
+                        styles.statusText,
+                        item.isEnabled && styles.statusTextEnabled
+                      ]}>
+                        {item.isEnabled ? "Active" : "Paused"}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => removeReminder(item)}
+                      style={styles.deleteButton}
+                    >
+                      <Text style={styles.delete}>Delete</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
 
-      <Modal visible={pickerVisible && Platform.OS === "ios"} transparent animationType="fade" onRequestClose={() => setPickerVisible(false)}>
+      <View style={styles.bottomBar}>
+        <TouchableOpacity
+          onPress={openForm}
+          activeOpacity={0.85}
+          style={styles.ctaButton}
+        >
+          <Text style={styles.ctaIcon}>＋</Text>
+          <Text style={styles.ctaText}>Add Bill Reminder</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Modal
+        visible={formVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+  if (!saving) setFormVisible(false);
+}}
+      >
+        <View style={styles.formBackdrop}>
+          <View style={styles.formSheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.formHeader}>
+              <View style={styles.formHeaderInfo}>
+                <Text style={styles.formTitle}>New bill reminder</Text>
+                <Text style={styles.formSubtitle}>
+                  Set up a reminder for your upcoming payment.
+                </Text>
+              </View>
+              <TouchableOpacity
+                disabled={saving}
+                onPress={() => setFormVisible(false)}
+                style={styles.closeButton}
+              >
+                <Text style={styles.closeText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.formScroll}
+              contentContainerStyle={styles.formContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={styles.label}>Bill name</Text>
+              <TextInput
+                value={title}
+                onChangeText={setTitle}
+                placeholder="e.g. Electricity bill"
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+              />
+
+              <Text style={styles.label}>Amount (₹)</Text>
+              <TextInput
+                value={amount}
+                onChangeText={setAmount}
+                placeholder="Enter amount"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+                style={styles.input}
+              />
+
+              <Text style={styles.label}>Due date</Text>
+              <TouchableOpacity
+                onPress={() => openPicker("date")}
+                style={styles.pickerButton}
+              >
+                <Text style={styles.pickerText}>{dueDate}</Text>
+                <Text style={styles.pickerHint}>Choose date ›</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.label}>Reminder time</Text>
+              <TouchableOpacity
+                onPress={() => openPicker("time")}
+                style={styles.pickerButton}
+              >
+                <Text style={styles.pickerText}>{time}</Text>
+                <Text style={styles.pickerHint}>Choose time ›</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.label}>Remind before (days)</Text>
+              <TextInput
+                value={beforeDays}
+                onChangeText={setBeforeDays}
+                placeholder="1"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="number-pad"
+                style={styles.input}
+              />
+
+              <Text style={styles.label}>Repeat frequency</Text>
+              <View style={styles.frequencyRow}>
+                {frequencies.map((item) => (
+                  <TouchableOpacity
+                    key={item.value}
+                    onPress={() => setFrequency(item.value)}
+                    style={[
+                      styles.frequency,
+                      frequency === item.value && styles.frequencySelected
+                    ]}
+                  >
+                    <Text style={[
+                      styles.frequencyText,
+                      frequency === item.value && styles.frequencyTextSelected
+                    ]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+
+            <View style={styles.formFooter}>
+              <TouchableOpacity
+                disabled={saving}
+                onPress={() => setFormVisible(false)}
+                style={styles.cancelButton}
+              >
+                <Text style={styles.cancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={saving}
+                onPress={addReminder}
+                style={[styles.saveButton, saving && styles.disabled]}
+              >
+                <Text style={styles.saveText}>
+                  {saving ? "Saving..." : "Save Reminder"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={pickerVisible && Platform.OS === "ios"}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPickerVisible(false)}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.pickerModal}>
-            <Text style={styles.sectionTitle}>{pickerMode === "date" ? "Select due date" : "Select reminder time"}</Text>
+            <Text style={styles.sectionTitle}>
+              {pickerMode === "date" ? "Select due date" : "Select reminder time"}
+            </Text>
             <DateTimePicker
               value={pickerValue}
               mode={pickerMode}
@@ -219,8 +379,11 @@ export default function RemindersScreen() {
               onChange={handlePickerChange}
               themeVariant={colors.background === "#000000" ? "dark" : "light"}
             />
-            <TouchableOpacity onPress={() => setPickerVisible(false)} style={styles.addButton}>
-              <Text style={styles.addButtonText}>Done</Text>
+            <TouchableOpacity
+              onPress={() => setPickerVisible(false)}
+              style={styles.saveButton}
+            >
+              <Text style={styles.saveText}>Done</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -240,34 +403,343 @@ export default function RemindersScreen() {
 
 function createStyles(colors: Record<string, string>) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.background },
-    container: { padding: 20, paddingBottom: 36, gap: 12 },
-    title: { fontSize: 28, fontWeight: "800", color: colors.text },
-    subtitle: { color: colors.textSecondary, marginBottom: 8 },
-    card: { backgroundColor: colors.surface, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 12 },
-    sectionTitle: { fontSize: 17, fontWeight: "700", color: colors.text },
-    input: { backgroundColor: colors.surfaceSecondary, color: colors.text, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12, borderWidth: 1, borderColor: colors.border },
-    label: { color: colors.text, fontWeight: "600" },
-    pickerButton: { backgroundColor: colors.surfaceSecondary, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 13, borderWidth: 1, borderColor: colors.border, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    pickerText: { color: colors.text, fontWeight: "600" },
-    pickerHint: { color: colors.textMuted, fontSize: 12 },
-    frequencyRow: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
-    frequency: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.surfaceSecondary },
-    frequencySelected: { backgroundColor: colors.primary },
-    frequencyText: { color: colors.textSecondary, fontSize: 12, fontWeight: "600" },
-    frequencyTextSelected: { color: colors.white },
-    addButton: { backgroundColor: colors.primary, padding: 14, borderRadius: 12, alignItems: "center" },
-    addButtonText: { color: colors.white, fontWeight: "700" },
-    disabled: { opacity: 0.6 },
-    empty: { color: colors.textSecondary, textAlign: "center", padding: 12 },
-    itemHeader: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
-    itemInfo: { flex: 1, minWidth: 0, gap: 5 },
-    itemTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
-    muted: { color: colors.textSecondary, fontSize: 12 },
-    actions: { gap: 12, alignItems: "flex-end" },
-    action: { color: colors.primary, fontWeight: "700" },
-    delete: { color: colors.expense, fontWeight: "600" },
-    modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 20 },
-    pickerModal: { backgroundColor: colors.surface, borderRadius: 18, padding: 18, gap: 12 }
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background
+    },
+    listScroll: {
+      flex: 1
+    },
+    container: {
+      padding: 20,
+      paddingBottom: 24,
+      gap: 14
+    },
+    title: {
+      fontSize: 28,
+      fontWeight: "800",
+      color: colors.text
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      marginTop: -8
+    },
+    summaryCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 5
+    },
+    summaryLabel: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "600"
+    },
+    summaryCount: {
+      color: colors.text,
+      fontSize: 30,
+      fontWeight: "800"
+    },
+    summaryHint: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: "600"
+    },
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 26,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      gap: 10
+    },
+    emptyIcon: {
+      fontSize: 34
+    },
+    emptyTitle: {
+      color: colors.text,
+      fontSize: 17,
+      fontWeight: "700"
+    },
+    empty: {
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: 20,
+      fontSize: 13
+    },
+    listSection: {
+      gap: 12
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 12
+    },
+    itemHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      gap: 12
+    },
+    itemInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: 6
+    },
+    itemTitle: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: "700"
+    },
+    amountText: {
+      color: colors.primary,
+      fontSize: 17,
+      fontWeight: "800"
+    },
+    muted: {
+      color: colors.textSecondary,
+      fontSize: 12
+    },
+    actions: {
+      gap: 12,
+      alignItems: "flex-end"
+    },
+    statusButton: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary
+    },
+    statusEnabled: {
+      backgroundColor: colors.primary + "18"
+    },
+    statusText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: "700"
+    },
+    statusTextEnabled: {
+      color: colors.primary
+    },
+    deleteButton: {
+      paddingVertical: 5,
+      paddingHorizontal: 8
+    },
+    delete: {
+      color: colors.expense,
+      fontSize: 12,
+      fontWeight: "600"
+    },
+    bottomBar: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 10,
+      backgroundColor: colors.background,
+      borderTopWidth: 1,
+      borderTopColor: colors.border
+    },
+    ctaButton: {
+      backgroundColor: colors.primary,
+      paddingVertical: 16,
+      paddingHorizontal: 18,
+      borderRadius: 15,
+      alignItems: "center",
+      justifyContent: "center",
+      flexDirection: "row",
+      gap: 9
+    },
+    ctaIcon: {
+      color: colors.white,
+      fontSize: 21,
+      fontWeight: "600"
+    },
+    ctaText: {
+      color: colors.white,
+      fontSize: 15,
+      fontWeight: "700"
+    },
+    formBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      justifyContent: "flex-end"
+    },
+    formSheet: {
+      backgroundColor: colors.background,
+      borderTopLeftRadius: 26,
+      borderTopRightRadius: 26,
+      paddingTop: 10,
+      paddingBottom: 24,
+      maxHeight: "92%"
+    },
+    sheetHandle: {
+      width: 42,
+      height: 5,
+      borderRadius: 5,
+      backgroundColor: colors.border,
+      alignSelf: "center",
+      marginBottom: 18
+    },
+    formHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingBottom: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border
+    },
+    formHeaderInfo: {
+      flex: 1,
+      gap: 5
+    },
+    formTitle: {
+      color: colors.text,
+      fontSize: 21,
+      fontWeight: "800"
+    },
+    formSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 18
+    },
+    closeButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceSecondary,
+      alignItems: "center",
+      justifyContent: "center"
+    },
+    closeText: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: "700"
+    },
+    formScroll: {
+      flexShrink: 1
+    },
+    formContent: {
+      paddingHorizontal: 20,
+      paddingTop: 18,
+      paddingBottom: 20,
+      gap: 11
+    },
+    label: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "700",
+      marginTop: 3
+    },
+    input: {
+      backgroundColor: colors.surface,
+      color: colors.text,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 13,
+      borderWidth: 1,
+      borderColor: colors.border,
+      fontSize: 14
+    },
+    pickerButton: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 15,
+      borderWidth: 1,
+      borderColor: colors.border,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center"
+    },
+    pickerText: {
+      color: colors.text,
+      fontWeight: "600",
+      fontSize: 14
+    },
+    pickerHint: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: "600"
+    },
+    frequencyRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8
+    },
+    frequency: {
+      paddingHorizontal: 13,
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border
+    },
+    frequencySelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary
+    },
+    frequencyText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: "600"
+    },
+    frequencyTextSelected: {
+      color: colors.white
+    },
+    formFooter: {
+      flexDirection: "row",
+      paddingHorizontal: 20,
+      paddingTop: 14,
+      gap: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border
+    },
+    cancelButton: {
+      flex: 1,
+      padding: 15,
+      borderRadius: 12,
+      alignItems: "center",
+      backgroundColor: colors.surfaceSecondary
+    },
+    cancelText: {
+      color: colors.text,
+      fontWeight: "700"
+    },
+    saveButton: {
+      flex: 1.5,
+      backgroundColor: colors.primary,
+      padding: 15,
+      borderRadius: 12,
+      alignItems: "center"
+    },
+    saveText: {
+      color: colors.white,
+      fontWeight: "700"
+    },
+    disabled: {
+      opacity: 0.6
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.45)",
+      justifyContent: "center",
+      padding: 20
+    },
+    pickerModal: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 18,
+      gap: 12
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: "700",
+      color: colors.text
+    }
   });
 }
