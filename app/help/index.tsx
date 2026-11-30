@@ -53,7 +53,10 @@ export default function HelpScreen() {
       edges={["top"]}
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
-      <AppHeader title="Help & Support" subtitle="Find answers to common questions" showBack /><ScrollView
+      <View style={styles.header}>
+        <AppHeader title="Help & Support" subtitle="Find answers to common questions" showBack />
+      </View>
+      <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >
@@ -127,23 +130,8 @@ const styles = StyleSheet.create({
     flex: 1
   },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 13,
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 18
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  headerText: {
-    flex: 1,
-    gap: 4
+    paddingTop: 12
   },
   content: {
     paddingHorizontal: 20,
