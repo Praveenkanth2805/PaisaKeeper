@@ -25,8 +25,9 @@ import { radius, spacing } from "@/theme";
 
 type Props = {
   initialTransaction?: Transaction;
-  onSubmit: (input: CreateTransactionInput) => void;
+  onSubmit: (input: CreateTransactionInput) => void | Promise<void>;
   submitLabel?: string;
+  onDelete?: () => void;
 };
 
 type FormErrors = Record<string, string>;
@@ -55,7 +56,8 @@ function parseLocalDate(value: string): Date {
 export function TransactionForm({
   initialTransaction,
   onSubmit,
-  submitLabel = "Save transaction"
+  submitLabel = "Save transaction",
+  onDelete
 }: Props) {
   const { colors } = useTheme();
 
@@ -105,6 +107,7 @@ const [destinationAccountId, setDestinationAccountId] = useState(
   );
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
   void hydrateAccounts().catch(() => {
@@ -159,7 +162,7 @@ useEffect(() => {
     clearError("destinationAccountId");
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     const nextErrors: FormErrors = {};
     const numericAmount = Number(amount);
 
@@ -225,7 +228,19 @@ useEffect(() => {
 
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit(input);
+    setIsSubmitting(true);
+    try {
+      await onSubmit(input);
+    } catch (error) {
+      setErrors((previous) => ({
+        ...previous,
+        submit: error instanceof Error
+          ? error.message
+          : "Unable to save transaction. Please try again."
+      }));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function FieldError({ field }: { field: string }) {
@@ -274,7 +289,7 @@ useEffect(() => {
       </View>
 
       <View style={styles.field}>
-        <AppText size={13} variant="semibold">Amount (₹)</AppText>
+        <AppText size={13} variant="semibold">Amount (â‚¹)</AppText>
         <TextInput
           value={amount}
           onChangeText={(value) => {
@@ -525,7 +540,32 @@ useEffect(() => {
         />
       </View>
 
-      <AppButton title={submitLabel} onPress={handleSubmit} />
+      <FieldError field="submit" />
+      {onDelete ? (
+        <View style={styles.actionRow}>
+          <AppButton
+            title={submitLabel}
+            onPress={handleSubmit}
+            loading={isSubmitting}
+            disabled={isSubmitting}
+            style={styles.actionButton}
+          />
+          <AppButton
+            title="Delete"
+            variant="danger"
+            onPress={onDelete}
+            disabled={isSubmitting}
+            style={styles.actionButton}
+          />
+        </View>
+      ) : (
+        <AppButton
+          title={submitLabel}
+          onPress={handleSubmit}
+          loading={isSubmitting}
+          disabled={isSubmitting}
+        />
+      )}
     </ScrollView>
   );
 }
@@ -538,6 +578,13 @@ const styles = StyleSheet.create({
   },
   field: {
     gap: 9
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: 10
+  },
+  actionButton: {
+    flex: 1
   },
   typeRow: {
     flexDirection: "row",

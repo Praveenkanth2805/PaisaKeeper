@@ -1,8 +1,11 @@
+
+import { useState } from "react";
 import { useLocalSearchParams, router } from "expo-router";
 import { Alert, View, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
 import { TransactionForm } from "@/components/transactions/TransactionForm";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
 import { useTransactionStore } from "@/store/transaction.store";
 import { useTheme } from "@/hooks/useTheme";
 import { AppText } from "@/components/common/AppText";
@@ -10,6 +13,7 @@ import { AppText } from "@/components/common/AppText";
 export default function TransactionDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const transaction = useTransactionStore((state) =>
     state.transactions.find((item) => item.id === id && !item.deletedAt)
@@ -23,22 +27,17 @@ export default function TransactionDetailsScreen() {
     (state) => state.deleteTransaction
   );
 
-  function handleDelete() {
-    Alert.alert(
-      "Delete transaction",
-      "Are you sure you want to delete this transaction?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            deleteTransaction(id);
-            router.replace("/(tabs)/activity");
-          }
-        }
-      ]
-    );
+  async function handleDelete() {
+    try {
+      await deleteTransaction(id);
+      setShowDeleteConfirm(false);
+      router.replace("/(tabs)/activity");
+    } catch (error) {
+      Alert.alert(
+        "Delete failed",
+        error instanceof Error ? error.message : "Unable to delete transaction."
+      );
+    }
   }
 
   if (!transaction) {
@@ -76,22 +75,23 @@ export default function TransactionDetailsScreen() {
         key={transaction.id}
         initialTransaction={transaction}
         submitLabel="Save changes"
-        onSubmit={(input) => {
-          updateTransaction(id, input);
+        onSubmit={async (input) => {
+          await updateTransaction(id, input);
           router.replace("/(tabs)/activity");
         }}
+        onDelete={() => setShowDeleteConfirm(true)}
       />
 
-      <View style={styles.deleteButton}>
-        <AppText
-          color={colors.expense}
-          size={14}
-          variant="semibold"
-          onPress={handleDelete}
-        >
-          Delete transaction
-        </AppText>
-      </View>
+      <ConfirmModal
+        visible={showDeleteConfirm}
+        title="Delete transaction?"
+        message="This transaction will be removed from your transaction history. Your account balance will be recalculated."
+        confirmText="Delete"
+        variant="danger"
+        icon="trash"
+        onConfirm={handleDelete}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -109,9 +109,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8
-  },
-  deleteButton: {
-    alignItems: "center",
-    paddingVertical: 15
   }
 });
