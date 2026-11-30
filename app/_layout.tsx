@@ -120,6 +120,8 @@ useEffect(() => {
             <Stack.Screen name="settings/index" />
             <Stack.Screen name="reminders/index" />
             <Stack.Screen name="notifications/index" />
+            <Stack.Screen name="help/index" />
+            <Stack.Screen name="about/index" />
           </Stack>
         )}
       </SafeAreaProvider>

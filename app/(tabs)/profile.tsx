@@ -202,14 +202,14 @@ export default function ProfileScreen() {
               icon={<CircleHelp size={19} color={colors.primary} />}
               title="Help and support"
               subtitle="Get help using PaisaKeeper"
-              onPress={() => {}}
+              onPress={() => router.push("/help")}
             />
             <View style={[styles.separator, { backgroundColor: colors.border }]} />
             <MenuItem
               icon={<Info size={19} color={colors.primary} />}
               title="About PaisaKeeper"
               subtitle="Your Money. Your Control."
-              onPress={() => {}}
+              onPress={() => router.push("/about")}
             />
           </AppCard>
         </View>
