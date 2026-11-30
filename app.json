@@ -1,7 +1,8 @@
-{
+﻿{
   "expo": {
     "name": "PaisaKeeper",
     "slug": "paisakeeper",
+    "icon": "./assets/icons/app-icon.png",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "paisakeeper",
@@ -17,7 +18,13 @@
         }
       ],
       "expo-sqlite",
-      "expo-notifications",
+      [
+  "expo-notifications",
+  {
+    "icon": "./assets/icons/notification-icon.png",
+    "color": "#4F46E5"
+  }
+],
       "@react-native-community/datetimepicker"
     ],
     "ios": {
