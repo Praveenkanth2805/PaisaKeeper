@@ -1,4 +1,4 @@
-﻿import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+import { AppHeader } from "@/components/common/AppHeader";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useCallback, useEffect, useState } from "react";
@@ -81,9 +81,7 @@ export default function SavingsScreen() {
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-      <ScreenBackButton />
-  <Text style={styles.title}>Savings Goals</Text>
-      <Text style={styles.subtitle}>Give every goal a plan.</Text>
+      <AppHeader title="Savings Goals" subtitle="Give every goal a plan." showBack />
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Create a goal</Text>
         <TextInput

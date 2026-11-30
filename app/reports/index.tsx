@@ -1,4 +1,4 @@
-﻿import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+import { AppHeader } from "@/components/common/AppHeader";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useCallback, useEffect, useState } from "react";
@@ -51,9 +51,7 @@ export default function ReportsScreen() {
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-      <ScreenBackButton />
-  <Text style={styles.title}>Reports</Text>
-      <Text style={styles.subtitle}>Understand where your money goes.</Text>
+      <AppHeader title="Reports" subtitle="Understand where your money goes." showBack />
       <View style={styles.monthPicker}>
         <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.monthButton}>
           <Text style={styles.arrow}>â€¹</Text>

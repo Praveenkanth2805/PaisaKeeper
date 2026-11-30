@@ -1,24 +1,33 @@
+
 import { View, StyleSheet } from "react-native";
 import { AppText } from "./AppText";
+import { ScreenBackButton } from "./ScreenBackButton";
 import { useTheme } from "@/hooks/useTheme";
 
 type AppHeaderProps = {
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
+  showBack?: boolean;
 };
 
-export function AppHeader({ title, subtitle, right }: AppHeaderProps) {
+export function AppHeader({
+  title,
+  subtitle,
+  right,
+  showBack = false
+}: AppHeaderProps) {
   const { colors } = useTheme();
 
   return (
     <View style={styles.container}>
+      {showBack && <ScreenBackButton />}
       <View style={styles.content}>
-        <AppText size={24} variant="bold">
+        <AppText size={21} variant="bold">
           {title}
         </AppText>
         {subtitle ? (
-          <AppText color={colors.textSecondary} size={13}>
+          <AppText color={colors.textSecondary} size={12}>
             {subtitle}
           </AppText>
         ) : null}
@@ -32,11 +41,10 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12
+    gap: 14
   },
   content: {
     flex: 1,
-    gap: 5
+    gap: 3
   }
 });

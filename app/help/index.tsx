@@ -6,12 +6,12 @@ import {
   StyleSheet,
   Pressable
 } from "react-native";
-import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, ChevronDown, CircleHelp } from "lucide-react-native";
+import { ChevronDown, CircleHelp } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { AppCard } from "@/components/common/AppCard";
 import { useTheme } from "@/hooks/useTheme";
+import { AppHeader } from "@/components/common/AppHeader";
 
 const faqs = [
   {
@@ -53,24 +53,7 @@ export default function HelpScreen() {
       edges={["top"]}
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={[styles.backButton, { backgroundColor: colors.surface }]}
-        >
-          <ArrowLeft size={21} color={colors.text} />
-        </Pressable>
-        <View style={styles.headerText}>
-          <AppText size={21} variant="bold">Help & Support</AppText>
-          <AppText size={12} color={colors.textSecondary}>
-            Find answers to common questions
-          </AppText>
-        </View>
-      </View>
-
-      <ScrollView
+      <AppHeader title="Help & Support" subtitle="Find answers to common questions" showBack /><ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >

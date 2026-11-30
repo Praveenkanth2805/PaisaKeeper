@@ -1,5 +1,5 @@
-﻿
-import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+
+import { AppHeader } from "@/components/common/AppHeader";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@/hooks/useTheme";
@@ -21,9 +21,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <ScreenBackButton />
-        <Text style={styles.title}>Settings</Text>
-        <Text style={styles.subtitle}>Make PaisaKeeper work the way you like.</Text>
+        <AppHeader title="Settings" subtitle="Make PaisaKeeper work the way you like." showBack />
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Appearance</Text>

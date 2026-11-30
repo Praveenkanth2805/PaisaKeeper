@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
-import { ScreenBackButton } from "@/components/common/ScreenBackButton";
 import { TransactionForm } from "@/components/transactions/TransactionForm";
 import { useTransactionStore } from "@/store/transaction.store";
 import { useTheme } from "@/hooks/useTheme";
@@ -18,10 +17,7 @@ export default function AddTransactionScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.container,{backgroundColor:colors.background}]}>
-      <View style={styles.header}>
-        <ScreenBackButton />
-        <AppHeader title="Add transaction" subtitle="Record your income or expenses"/>
-      </View>
+      <View style={styles.header}><AppHeader title="Add transaction" subtitle="Record your income or expenses" showBack /></View>
       <TransactionForm onSubmit={handleSubmit}/>
     </SafeAreaView>
   );

@@ -47,7 +47,7 @@ export default function TransactionDetailsScreen() {
         style={[styles.container, { backgroundColor: colors.background }]}
       >
         <View style={styles.header}>
-          <AppHeader title="Transaction" />
+          <AppHeader title="Transaction" showBack />
         </View>
         <View style={styles.notFound}>
           <AppText size={16} variant="semibold">Transaction not found</AppText>
@@ -68,6 +68,7 @@ export default function TransactionDetailsScreen() {
         <AppHeader
           title="Edit transaction"
           subtitle="Update transaction details"
+          showBack
         />
       </View>
 

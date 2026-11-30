@@ -4,7 +4,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Bell, CheckCheck, Clock, CircleCheck } from "lucide-react-native";
-import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+import { AppHeader } from "@/components/common/AppHeader";
 import { useTheme } from "@/hooks/useTheme";
 import { notificationInboxRepository } from "@/features/notifications/notification-inbox.repository";
 import type { InboxNotification } from "@/features/notifications/notification-inbox.types";
@@ -76,21 +76,7 @@ export default function NotificationsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <ScrollView contentContainerStyle={styles.container}>
-        <ScreenBackButton />
-
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text style={styles.title}>Notifications</Text>
-            <Text style={styles.subtitle}>
-              Your reminders and alerts in one place.
-            </Text>
-          </View>
-          <View style={styles.headerIcon}>
-            <Bell size={22} color={colors.primary} />
-          </View>
-        </View>
-
-        <View style={styles.summary}>
+        <AppHeader title="Notifications" subtitle="Your reminders and alerts in one place." showBack right={<Bell size={22} color={colors.primary} />} /><View style={styles.summary}>
           <View>
             <Text style={styles.summaryValue}>{unreadCount}</Text>
             <Text style={styles.summaryLabel}>Unread notifications</Text>

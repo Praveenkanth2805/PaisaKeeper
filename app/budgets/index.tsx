@@ -1,4 +1,4 @@
-﻿import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+import { AppHeader } from "@/components/common/AppHeader";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useCallback, useEffect, useState } from "react";
@@ -81,9 +81,7 @@ export default function BudgetsScreen() {
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-      <ScreenBackButton />
-  <Text style={styles.title}>Budgets</Text>
-      <Text style={styles.subtitle}>Monthly spending limits Â· {currentMonth}</Text>
+      <AppHeader title="Budgets" subtitle={`Monthly spending limits · ${currentMonth}`} showBack />
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Create budget</Text>
         <Text style={styles.label}>Category ID</Text>

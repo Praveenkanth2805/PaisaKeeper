@@ -1,8 +1,7 @@
 
 import { Pressable, StyleSheet } from "react-native";
 import { router } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
-import { AppText } from "./AppText";
+import { ArrowLeft } from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
 
 export function ScreenBackButton() {
@@ -29,22 +28,18 @@ export function ScreenBackButton() {
         }
       ]}
     >
-      <ChevronLeft size={20} color={colors.text} />
-      <AppText size={13} variant="semibold">Back</AppText>
+      <ArrowLeft size={20} color={colors.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    alignSelf: "flex-start",
-    height: 38,
-    flexDirection: "row",
+    width: 44,
+    height: 44,
     alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 10,
+    justifyContent: "center",
     borderWidth: 1,
-    borderRadius: 12,
-    marginBottom: 18
+    borderRadius: 14
   }
 });

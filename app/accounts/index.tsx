@@ -1,4 +1,4 @@
-﻿import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+import { AppHeader } from "@/components/common/AppHeader";
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -133,12 +133,7 @@ export default function AccountsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <ScreenBackButton />
-  <View style={styles.header}>
-        <Text style={styles.eyebrow}>YOUR FINANCES</Text>
-        <Text style={styles.heading}>Accounts</Text>
-        <Text style={styles.subtitle}>Manage where your money lives.</Text>
-      </View>
+      <AppHeader title="Accounts" subtitle="Manage where your money lives." showBack />
 
       <View style={styles.totalCard}>
         <Text style={styles.totalLabel}>TOTAL ACCOUNT BALANCE</Text>

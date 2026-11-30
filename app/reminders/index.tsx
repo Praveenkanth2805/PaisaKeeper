@@ -6,7 +6,7 @@ import {
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ScreenBackButton } from "@/components/common/ScreenBackButton";
+import { AppHeader } from "@/components/common/AppHeader";
 import { useTheme } from "@/hooks/useTheme";
 import { billReminderRepository } from "@/features/notifications/bill-reminder.repository";
 import { scheduleBillReminder, cancelBillReminder } from "@/features/notifications/bill-reminder.utils";
@@ -163,9 +163,7 @@ export default function RemindersScreen() {
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
       >
-        <ScreenBackButton />
-        <Text style={styles.title}>Bill Reminders</Text>
-        <Text style={styles.subtitle}>Keep track of upcoming payments.</Text>
+        <AppHeader title="Bill Reminders" subtitle="Keep track of upcoming payments." showBack />
 
         <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Your reminders</Text>

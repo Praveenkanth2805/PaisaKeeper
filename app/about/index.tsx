@@ -5,12 +5,12 @@ import {
   StyleSheet,
   Pressable
 } from "react-native";
-import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Wallet, ShieldCheck, Smartphone } from "lucide-react-native";
+import { Wallet, ShieldCheck, Smartphone } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { AppCard } from "@/components/common/AppCard";
 import { useTheme } from "@/hooks/useTheme";
+import { AppHeader } from "@/components/common/AppHeader";
 
 export default function AboutScreen() {
   const { colors } = useTheme();
@@ -20,24 +20,7 @@ export default function AboutScreen() {
       edges={["top"]}
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={[styles.backButton, { backgroundColor: colors.surface }]}
-        >
-          <ArrowLeft size={21} color={colors.text} />
-        </Pressable>
-        <View style={styles.headerText}>
-          <AppText size={21} variant="bold">About</AppText>
-          <AppText size={12} color={colors.textSecondary}>
-            About PaisaKeeper
-          </AppText>
-        </View>
-      </View>
-
-      <ScrollView
+      <AppHeader title="About" subtitle="About PaisaKeeper" showBack /><ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >
