@@ -1,12 +1,14 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAccountStore } from "@/store/account.store";
 import {
   View,
   TextInput,
   Pressable,
   ScrollView,
-  StyleSheet
+  StyleSheet,
+  Platform
 } from "react-native";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { AppText } from "@/components/common/AppText";
 import { AppButton } from "@/components/common/AppButton";
 import { useTheme } from "@/hooks/useTheme";
@@ -21,9 +23,6 @@ import type {
 } from "@/types/transaction.types";
 import { radius, spacing } from "@/theme";
 
-export const DEFAULT_ACCOUNT_ID = "11111111-1111-4111-8111-111111111111";
-export const SECOND_ACCOUNT_ID = "22222222-2222-4222-8222-222222222222";
-
 type Props = {
   initialTransaction?: Transaction;
   onSubmit: (input: CreateTransactionInput) => void;
@@ -31,11 +30,6 @@ type Props = {
 };
 
 type FormErrors = Record<string, string>;
-
-const accountOptions = [
-  { id: DEFAULT_ACCOUNT_ID, name: "Main Bank" },
-  { id: SECOND_ACCOUNT_ID, name: "Cash Wallet" }
-];
 
 const paymentOptions: { label: string; value: PaymentMethod }[] = [
   { label: "UPI", value: "upi" },
@@ -46,12 +40,37 @@ const paymentOptions: { label: string; value: PaymentMethod }[] = [
   { label: "Other", value: "other" }
 ];
 
+function formatLocalDate(value: Date): string {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseLocalDate(value: string): Date {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day, 12, 0, 0);
+}
+
 export function TransactionForm({
   initialTransaction,
   onSubmit,
   submitLabel = "Save transaction"
 }: Props) {
   const { colors } = useTheme();
+
+  const accounts = useAccountStore((state) => state.accounts);
+const isAccountsHydrated = useAccountStore((state) => state.isHydrated);
+const hydrateAccounts = useAccountStore((state) => state.hydrate);
+
+const activeAccounts = accounts.filter((account) => !account.isArchived);
+const accountOptions = accounts.filter(
+  (account) =>
+    !account.isArchived ||
+    account.id === initialTransaction?.accountId ||
+    account.id === initialTransaction?.destinationAccountId
+);
+
 
   const [type, setType] = useState<TransactionType>(
     initialTransaction?.type ?? "expense"
@@ -68,20 +87,50 @@ export function TransactionForm({
   const [categoryId, setCategoryId] = useState(
     initialTransaction?.categoryId ?? "food"
   );
-  const [accountId, setAccountId] = useState(
-    initialTransaction?.accountId ?? DEFAULT_ACCOUNT_ID
-  );
-  const [destinationAccountId, setDestinationAccountId] = useState(
-    initialTransaction?.destinationAccountId ?? SECOND_ACCOUNT_ID
-  );
+
+const [accountId, setAccountId] = useState(
+  initialTransaction?.accountId ?? ""
+);
+const [destinationAccountId, setDestinationAccountId] = useState(
+  initialTransaction?.destinationAccountId ?? ""
+);
+
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     initialTransaction?.paymentMethod ?? "upi"
   );
-  const [date, setDate] = useState(
-    initialTransaction?.transactionDate.slice(0, 10) ??
-      new Date().toISOString().slice(0, 10)
+  const [date, setDate] = useState(() =>
+    initialTransaction
+      ? formatLocalDate(new Date(initialTransaction.transactionDate))
+      : formatLocalDate(new Date())
   );
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+
+  useEffect(() => {
+  void hydrateAccounts().catch(() => {
+    setErrors((previous) => ({
+      ...previous,
+      accounts: "Unable to load accounts. Please try again."
+    }));
+  });
+}, [hydrateAccounts]);
+
+useEffect(() => {
+  if (!isAccountsHydrated) return;
+
+  if (!accountId && activeAccounts.length > 0) {
+    setAccountId(activeAccounts[0].id);
+  }
+
+  if (!destinationAccountId) {
+    const sourceId = accountId || activeAccounts[0]?.id;
+    const destination = activeAccounts.find(
+      (account) => account.id !== sourceId
+    );
+
+    if (destination) setDestinationAccountId(destination.id);
+  }
+}, [isAccountsHydrated, accounts, accountId, destinationAccountId]);
 
   const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
@@ -126,7 +175,7 @@ export function TransactionForm({
 
     const validDate =
       !Number.isNaN(parsedDate.getTime()) &&
-      parsedDate.toISOString().slice(0, 10) === date;
+      formatLocalDate(parsedDate) === date;
 
     if (!validAmount) {
       nextErrors.amount = "Enter a valid amount greater than zero.";
@@ -313,11 +362,10 @@ export function TransactionForm({
                 onPress={() => {
                   setAccountId(account.id);
                   if (destinationAccountId === account.id) {
-                    setDestinationAccountId(
-                      account.id === DEFAULT_ACCOUNT_ID
-                        ? SECOND_ACCOUNT_ID
-                        : DEFAULT_ACCOUNT_ID
+                    const nextDestination = activeAccounts.find(
+                      (item) => item.id !== account.id
                     );
+                    setDestinationAccountId(nextDestination?.id ?? "");
                   }
                   clearError("accountId");
                   clearError("destinationAccountId");
@@ -420,18 +468,47 @@ export function TransactionForm({
 
       <View style={styles.field}>
         <AppText size={13} variant="semibold">Date</AppText>
-        <TextInput
-          value={date}
-          onChangeText={(value) => {
-            setDate(value);
-            clearError("transactionDate");
-          }}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.textMuted}
-          style={[inputStyle, errors.transactionDate && styles.inputError]}
-          maxLength={10}
-          autoCapitalize="none"
-        />
+        <Pressable
+          onPress={() => setShowDatePicker((previous) => !previous)}
+          style={[
+            inputStyle,
+            {
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between"
+            },
+            errors.transactionDate && styles.inputError
+          ]}
+        >
+          <AppText color={colors.text}>
+            {parseLocalDate(date).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric"
+            })}
+          </AppText>
+          <AppText color={colors.primary} size={13} variant="semibold">
+            Change
+          </AppText>
+        </Pressable>
+
+        {showDatePicker && (
+          <DateTimePicker
+            value={parseLocalDate(date)}
+            mode="date"
+            display={Platform.OS === "ios" ? "compact" : "default"}
+            onChange={(event, selectedDate) => {
+              if (Platform.OS !== "ios") {
+                setShowDatePicker(false);
+              }
+
+              if (event.type === "set" && selectedDate) {
+                setDate(formatLocalDate(selectedDate));
+                clearError("transactionDate");
+              }
+            }}
+          />
+        )}
         <FieldError field="transactionDate" />
       </View>
 
