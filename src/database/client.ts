@@ -1,9 +1,11 @@
+
 import * as SQLite from "expo-sqlite";
 import type { SQLiteDatabase } from "expo-sqlite";
 import { DATABASE_VERSION } from "./schema";
 import { migrateToV1 } from "./migrations/001_initial";
 import { migrateToV2 } from "./migrations/002_notifications";
 import { migrateToV3 } from "./migrations/003_notification_inbox";
+import { migrateToV4 } from "./migrations/004_budget_alerts";
 
 const DATABASE_NAME = "paisakeeper.db";
 
@@ -43,6 +45,14 @@ async function runMigrations(db: SQLiteDatabase): Promise<void> {
       await migrateToV3(db);
       await db.execAsync("PRAGMA user_version = 3");
     });
+    currentVersion = 3;
+  }
+
+  if (currentVersion < 4) {
+    await db.withTransactionAsync(async () => {
+      await migrateToV4(db);
+      await db.execAsync("PRAGMA user_version = 4");
+    });
   }
 }
 
@@ -55,9 +65,6 @@ export async function getDatabase(): Promise<SQLiteDatabase> {
     await db.execAsync("PRAGMA foreign_keys = ON");
     await db.execAsync("PRAGMA journal_mode = WAL");
     await runMigrations(db);
-    await db.withTransactionAsync(async () => {
-      await migrateToV3(db);
-    });
     database = db;
     return db;
   })();

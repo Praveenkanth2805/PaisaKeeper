@@ -62,6 +62,7 @@ useEffect(() => {
       notificationInboxRepository.markDeliveredByNotificationId(notificationId);
       const data = response.notification.request.content.data;
       if (data?.type === "bill") router.push("/reminders");
+      if (data?.type === "budget") router.push("/budgets");
     }
   );
 

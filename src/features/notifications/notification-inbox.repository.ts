@@ -30,6 +30,34 @@ export const notificationInboxRepository = {
     return id;
   },
 
+
+async createDelivered(input: CreateInboxNotificationInput): Promise<string> {
+  const db = await getDatabase();
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const now = new Date().toISOString();
+
+  await db.runAsync(
+    `INSERT INTO notification_inbox (
+      id, notificationId, type, title, body, data,
+      scheduledFor, status, createdAt, deliveredAt, readAt
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'delivered', ?, ?, NULL)`,
+    [
+      id,
+      input.notificationId,
+      input.type,
+      input.title,
+      input.body,
+      input.data ? JSON.stringify(input.data) : null,
+      now,
+      now,
+      now
+    ]
+  );
+
+  return id;
+},
+
+
   async getAll(): Promise<InboxNotification[]> {
     const db = await getDatabase();
     return db.getAllAsync<InboxNotification>(

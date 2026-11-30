@@ -8,6 +8,15 @@ import { transactionSchema } from '@/utils/validation';
 import { transactionRepository } from '@/database/repositories/transaction.repository';
 import { initializeDatabase } from '@/database/bootstrap';
 import { useAccountStore } from '@/store/account.store';
+import { evaluateBudgetAlerts } from '@/features/notifications/budget-alert.service';
+
+async function runBudgetAlertEvaluation(): Promise<void> {
+  try {
+    await evaluateBudgetAlerts();
+  } catch {
+    // Notification failures must not interrupt transaction operations.
+  }
+}
 
 interface TransactionState {
   transactions: Transaction[];
@@ -109,6 +118,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       transactions: [transaction, ...state.transactions],
       error: null,
     }));
+    await runBudgetAlertEvaluation();
 
     return transaction;
   },
@@ -173,6 +183,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       ),
       error: null,
     }));
+    await runBudgetAlertEvaluation();
   },
 
   deleteTransaction: async (id) => {
@@ -197,6 +208,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       ),
       error: null,
     }));
+    await runBudgetAlertEvaluation();
   },
 
   getTransaction: (id) =>

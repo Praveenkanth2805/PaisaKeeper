@@ -74,6 +74,28 @@ export async function scheduleLocalNotification(
   });
 }
 
+
+export async function sendLocalNotificationNow(input: {
+  title: string;
+  body: string;
+  data?: Record<string, string>;
+}): Promise<string> {
+  if (!(await requestNotificationPermission())) {
+    throw new Error("Notification permission was not granted.");
+  }
+
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title: input.title,
+      body: input.body,
+      data: input.data ?? {},
+      sound: "default"
+    },
+    trigger: null
+  });
+}
+
+
 export async function cancelNotification(notificationId: string): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(notificationId);
 }

@@ -1,4 +1,4 @@
-﻿
+
 import { AppHeader } from "@/components/common/AppHeader";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useCallback, useEffect, useState } from "react";
@@ -18,8 +18,15 @@ import {
 import { financeRepository, type Budget } from "@/features/finance/finance.repository";
 import { formatCurrency, rupeesToPaise } from "@/utils/currency";
 import { EXPENSE_CATEGORIES } from "@/constants/categories";
+import { evaluateBudgetAlerts } from "@/features/notifications/budget-alert.service";
 
-const currentMonth = new Date().toISOString().slice(0, 7);
+function getLocalMonthKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
+}
+
+const currentMonth = getLocalMonthKey(new Date());
 
 const formatMonth = (month: string) =>
   new Date(`${month}-01T00:00:00`).toLocaleDateString("en-IN", {
@@ -53,6 +60,7 @@ export default function BudgetsScreen() {
         totals[budget.categoryId] = row?.total ?? 0;
       }
       setSpent(totals);
+      await evaluateBudgetAlerts().catch(() => undefined);
     } catch (error) {
       Alert.alert("Error", error instanceof Error ? error.message : "Could not load budgets.");
     } finally {

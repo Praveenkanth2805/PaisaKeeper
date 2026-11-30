@@ -69,7 +69,7 @@ export default function NotificationsScreen() {
     if (filter === "unread") {
       return item.status === "delivered" && !item.readAt;
     }
-    if (filter === "upcoming") return item.status === "scheduled";
+    if (filter === "upcoming") return item.status === "scheduled" && item.type !== "budget";
     return true;
   });
 
@@ -126,7 +126,8 @@ export default function NotificationsScreen() {
         ) : (
           <View style={styles.list}>
             {filteredItems.map((item) => {
-              const isUpcoming = item.status === "scheduled";
+              const isUpcoming = item.status === "scheduled" && item.type !== "budget";
+              const isPendingConfirmation = item.status === "scheduled" && item.type === "budget";
               const isUnread = item.status === "delivered" && !item.readAt;
 
               return (
@@ -151,7 +152,9 @@ export default function NotificationsScreen() {
                     <Text style={styles.dateText}>
                       {isUpcoming
                         ? `Scheduled · ${formatDate(item.scheduledFor)}`
-                        : `Received · ${formatDate(item.deliveredAt ?? item.scheduledFor)}`}
+                        : isPendingConfirmation
+                          ? `Sent · Delivery not confirmed`
+                          : `Received · ${formatDate(item.deliveredAt ?? item.scheduledFor)}`}
                     </Text>
                     {isUnread && <Text style={styles.unreadLabel}>Tap to mark as read</Text>}
                   </View>
