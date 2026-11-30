@@ -213,8 +213,8 @@ export default function SavingsScreen() {
                 <Text style={styles.modalTitle}>Create a goal</Text>
                 <Text style={styles.modalSubtitle}>Give your savings a purpose</Text>
               </View>
-              <Pressable onPress={closeForm} disabled={saving} hitSlop={10}>
-                <Text style={styles.closeText}>Close</Text>
+              <Pressable style={styles.closeButton} onPress={closeForm} disabled={saving} hitSlop={8}>
+                <Text style={styles.closeButtonText}>✕</Text>
               </Pressable>
             </View>
 
@@ -291,7 +291,8 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
   modalTitle: { color: "#111827", fontSize: 20, fontWeight: "800" },
   modalSubtitle: { color: "#6B7280", fontSize: 12, marginTop: 4 },
-  closeText: { color: "#2563EB", fontSize: 13, fontWeight: "700" },
+  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
+  closeButtonText: { color: "#64748B", fontSize: 15, fontWeight: "700" },
   label: { fontSize: 13, color: "#374151", fontWeight: "600", marginBottom: 8, marginTop: 12 },
   primaryButton: { backgroundColor: "#2563EB", padding: 14, borderRadius: 12, alignItems: "center", marginTop: 20 },
   primaryButtonText: { color: "#FFFFFF", fontWeight: "700" },

@@ -213,8 +213,8 @@ export default function BudgetsScreen() {
                 <Text style={styles.modalTitle}>Add budget</Text>
                 <Text style={styles.modalSubtitle}>{formatMonth(currentMonth)}</Text>
               </View>
-              <Pressable onPress={closeForm} disabled={saving} hitSlop={10}>
-                <Text style={styles.closeText}>Close</Text>
+              <Pressable style={styles.closeButton} onPress={closeForm} disabled={saving} hitSlop={8}>
+                <Text style={styles.closeButtonText}>✕</Text>
               </Pressable>
             </View>
 
@@ -307,7 +307,8 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
   modalTitle: { color: "#111827", fontSize: 20, fontWeight: "800" },
   modalSubtitle: { color: "#6B7280", fontSize: 12, marginTop: 4 },
-  closeText: { color: "#2563EB", fontSize: 13, fontWeight: "700" },
+  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
+  closeButtonText: { color: "#64748B", fontSize: 15, fontWeight: "700" },
   label: { fontSize: 13, color: "#374151", fontWeight: "600", marginBottom: 9, marginTop: 12 },
   categoryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   categoryButton: { borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 10, paddingHorizontal: 11, paddingVertical: 10 },
