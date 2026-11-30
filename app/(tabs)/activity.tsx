@@ -50,7 +50,7 @@ export default function ActivityScreen() {
     >
       <View style={styles.header}>
         <AppHeader
-          title="Activity"
+          title="Transactions"
           subtitle={`${counts.all} transactions recorded`}
           right={
             <Pressable

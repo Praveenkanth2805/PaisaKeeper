@@ -33,7 +33,7 @@ export default function TabLayout() {
         tabBarIcon: ({ color, size }) => <Home color={color} size={size} />
       }} />
       <Tabs.Screen name="activity" options={{
-        title: "Activity",
+        title: "Transactions",
         tabBarIcon: ({ color, size }) => <Activity color={color} size={size} />
       }} />
       <Tabs.Screen name="insights" options={{
