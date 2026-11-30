@@ -11,6 +11,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { billReminderRepository } from "@/features/notifications/bill-reminder.repository";
 import { scheduleBillReminder, cancelBillReminder } from "@/features/notifications/bill-reminder.utils";
 import type { BillReminder, RepeatFrequency } from "@/features/notifications/bill-reminder.types";
+import { CalendarClock } from "lucide-react-native";
 
 const frequencies: { label: string; value: RepeatFrequency }[] = [
   { label: "Once", value: "once" },
@@ -176,7 +177,9 @@ export default function RemindersScreen() {
 
         {items.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>🔔</Text>
+            <View style={styles.emptyIconContainer}>
+                <CalendarClock size={32} color={colors.primary} />
+            </View>
             <Text style={styles.emptyTitle}>No reminders yet</Text>
             <Text style={styles.empty}>
               Add your first bill reminder to stay on top of upcoming payments.
@@ -666,6 +669,15 @@ function createStyles(colors: Record<string, string>) {
       fontSize: 12,
       fontWeight: "600"
     },
+    emptyIconContainer: {
+  width: 64,
+  height: 64,
+  borderRadius: 20,
+  backgroundColor: colors.primary + "15",
+  alignItems: "center",
+  justifyContent: "center",
+  marginBottom: 12
+},
     frequencyRow: {
       flexDirection: "row",
       flexWrap: "wrap",
