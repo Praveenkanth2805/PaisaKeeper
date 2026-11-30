@@ -16,7 +16,6 @@ import { TransactionItem } from "@/components/transactions/TransactionItem";
 import { useTransactions } from "@/features/transactions/hooks/useTransactions";
 import type { TransactionFilter } from "@/features/transactions/transaction.types";
 import { useTheme } from "@/hooks/useTheme";
-import { radius, spacing } from "@/theme";
 
 const filters: {
   label: string;
@@ -52,16 +51,6 @@ export default function ActivityScreen() {
         <AppHeader
           title="Transactions"
           subtitle={`${counts.all} transactions recorded`}
-          right={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add transaction"
-              onPress={() => router.push("/transactions/add")}
-              style={[styles.addButton, { backgroundColor: colors.primary }]}
-            >
-              <Plus color="#FFFFFF" size={21} />
-            </Pressable>
-          }
         />
       </View>
 
@@ -207,6 +196,20 @@ export default function ActivityScreen() {
           </View>
         )}
       </ScrollView>
+
+      <View style={[styles.bottomAction, { backgroundColor: colors.background }]}>
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel="Add transaction"
+    onPress={() => router.push("/transactions/add")}
+    style={[styles.addTransactionButton, { backgroundColor: colors.primary }]}
+  >
+    <Plus color="#FFFFFF" size={20} />
+    <AppText color="#FFFFFF" variant="semibold" size={14}>
+      Add Transaction
+    </AppText>
+  </Pressable>
+</View>
     </SafeAreaView>
   );
 }
@@ -219,13 +222,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12
   },
-  addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center"
-  },
+bottomAction: {
+  paddingHorizontal: 20,
+  paddingTop: 10,
+  paddingBottom: 12
+},
+addTransactionButton: {
+  height: 54,
+  borderRadius: 16,
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 10
+},
   searchContainer: {
     paddingHorizontal: 20,
     marginTop: 14
@@ -278,7 +287,7 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 20,
     paddingTop: 2,
-    paddingBottom: 30
+    paddingBottom: 16
   },
   listHeader: {
     flexDirection: "row",
