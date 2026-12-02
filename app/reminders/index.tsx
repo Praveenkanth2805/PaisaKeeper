@@ -67,11 +67,12 @@ export default function RemindersScreen() {
   const styles = createStyles(colors);
   const [items, setItems] = useState<BillReminder[]>([]);
   const [editingReminder, setEditingReminder] = useState<BillReminder | null>(null);
+  const [selectedActionReminder, setSelectedActionReminder] = useState<BillReminder | null>(null);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState(() => formatDate(new Date()));
   const [time, setTime] = useState(() => formatTime(new Date()));
-  const [beforeDays, setBeforeDays] = useState("1");
+  const [beforeDays, setBeforeDays] = useState("0");
   const [frequency, setFrequency] = useState<RepeatFrequency>("once");
   const [saving, setSaving] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
@@ -105,7 +106,7 @@ export default function RemindersScreen() {
     setAmount("");
     setDueDate(formatDate(new Date()));
     setTime(formatTime(new Date()));
-    setBeforeDays("1");
+    setBeforeDays("0");
     setFrequency("once");
     setFormVisible(true);
     setErrors({});
@@ -171,6 +172,14 @@ export default function RemindersScreen() {
 
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
       nextErrors.time = "Choose a valid reminder time.";
+    }
+
+    if (
+      !nextErrors.dueDate &&
+      !nextErrors.time &&
+      parsedDueDate.getTime() <= Date.now()
+    ) {
+      nextErrors.dueDate = "Due date and time must be later than the current time.";
     }
 
     if (
@@ -376,33 +385,27 @@ export default function RemindersScreen() {
                     </Text>
                   </View>
                   <View style={styles.actions}>
-                    <TouchableOpacity
-                      onPress={() => toggleReminder(item)}
-                      style={[
-                        styles.statusButton,
-                        item.isEnabled && styles.statusEnabled
-                      ]}
-                    >
+                    <View style={[
+                      styles.statusButton,
+                      item.isEnabled && styles.statusEnabled
+                    ]}>
                       <Text style={[
                         styles.statusText,
                         item.isEnabled && styles.statusTextEnabled
                       ]}>
                         {item.isEnabled ? "Active" : "Paused"}
                       </Text>
-                    </TouchableOpacity>
+                    </View>
                     <TouchableOpacity
-                      onPress={() => openEditForm(item)}
-                      style={styles.editButton}
+                      onPress={() => setSelectedActionReminder(item)}
+                      style={styles.menuButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Actions for ${item.title}`}
                     >
-                      <Text style={styles.edit}>Edit</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => removeReminder(item)}
-                      style={styles.deleteButton}
-                    >
-                      <Text style={styles.delete}>Delete</Text>
+                      <Text style={styles.menuIcon}>⋮</Text>
                     </TouchableOpacity>
                   </View>
+
                 </View>
               </View>
             ))}
@@ -510,7 +513,7 @@ export default function RemindersScreen() {
                   setBeforeDays(value);
                   clearError("beforeDays");
                 }}
-                placeholder="1"
+                placeholder="0"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
                 style={[styles.input, errors.beforeDays && styles.inputError]}
@@ -563,6 +566,77 @@ export default function RemindersScreen() {
         </View>
       </Modal>
 
+      <Modal
+        visible={selectedActionReminder !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedActionReminder(null)}
+      >
+        <View style={styles.formBackdrop}>
+          <TouchableOpacity
+            activeOpacity={1}
+            style={StyleSheet.absoluteFill}
+            onPress={() => setSelectedActionReminder(null)}
+          />
+          <View style={styles.actionSheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.actionHeader}>
+              <View style={styles.formHeaderInfo}>
+                <Text style={styles.formTitle}>Reminder actions</Text>
+                <Text style={styles.muted} numberOfLines={1}>
+                  {selectedActionReminder?.title}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setSelectedActionReminder(null)}
+                style={styles.closeButton}
+              >
+                <Text style={styles.closeText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => {
+                const item = selectedActionReminder;
+                setSelectedActionReminder(null);
+                if (item) openEditForm(item);
+              }}
+            >
+              <Text style={styles.actionRowIcon}>✎</Text>
+              <Text style={styles.actionRowText}>Edit reminder</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => {
+                const item = selectedActionReminder;
+                setSelectedActionReminder(null);
+                if (item) void toggleReminder(item);
+              }}
+            >
+              <Text style={styles.actionRowIcon}>
+                {selectedActionReminder?.isEnabled ? "Ⅱ" : "▶"}
+              </Text>
+              <Text style={styles.actionRowText}>
+                {selectedActionReminder?.isEnabled ? "Pause reminder" : "Resume reminder"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => {
+                const item = selectedActionReminder;
+                setSelectedActionReminder(null);
+                if (item) removeReminder(item);
+              }}
+            >
+              <Text style={[styles.actionRowIcon, { color: colors.expense }]}>⌫</Text>
+              <Text style={styles.actionDeleteText}>Delete reminder</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       <Modal
         visible={pickerVisible && Platform.OS === "ios"}
         transparent
@@ -768,6 +842,46 @@ function createStyles(colors: Record<string, string>) {
     statusTextEnabled: {
       color: colors.primary
     },
+    menuButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceSecondary
+    },
+    menuIcon: {
+      color: colors.text,
+      fontSize: 23,
+      lineHeight: 25,
+      fontWeight: "700"
+    },
+    menuPanel: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 8,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border
+    },
+    menuAction: {
+      paddingVertical: 9,
+      paddingHorizontal: 14,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceSecondary
+    },
+    menuActionText: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: "600"
+    },
+    menuDeleteText: {
+      color: colors.expense,
+      fontSize: 12,
+      fontWeight: "700"
+    },
     editButton: {
       paddingVertical: 5,
       paddingHorizontal: 8
@@ -814,7 +928,46 @@ function createStyles(colors: Record<string, string>) {
       fontSize: 15,
       fontWeight: "700"
     },
-    formBackdrop: {
+    actionSheet: {
+      backgroundColor: colors.background,
+      borderTopLeftRadius: 26,
+      borderTopRightRadius: 26,
+      paddingTop: 10,
+      paddingBottom: 28,
+      paddingHorizontal: 20
+    },
+    actionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingBottom: 18,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border
+    },
+    actionRow: {
+      minHeight: 58,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border
+    },
+    actionRowIcon: {
+      width: 26,
+      color: colors.text,
+      fontSize: 21,
+      textAlign: "center"
+    },
+    actionRowText: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: "600"
+    },
+    actionDeleteText: {
+      color: colors.expense,
+      fontSize: 15,
+      fontWeight: "600"
+    },    formBackdrop: {
       flex: 1,
       backgroundColor: "rgba(0,0,0,0.55)",
       justifyContent: "flex-end"
