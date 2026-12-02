@@ -13,6 +13,14 @@ import { scheduleBillReminder, cancelBillReminder } from "@/features/notificatio
 import type { BillReminder, RepeatFrequency } from "@/features/notifications/bill-reminder.types";
 import { CalendarClock } from "lucide-react-native";
 
+type ReminderFormErrors = {
+  title?: string;
+  amount?: string;
+  dueDate?: string;
+  time?: string;
+  beforeDays?: string;
+};
+
 const frequencies: { label: string; value: RepeatFrequency }[] = [
   { label: "Once", value: "once" },
   { label: "Daily", value: "daily" },
@@ -53,6 +61,14 @@ export default function RemindersScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerMode, setPickerMode] = useState<"date" | "time">("date");
   const [pickerValue, setPickerValue] = useState(() => new Date());
+  const [errors, setErrors] = useState<ReminderFormErrors>({});
+
+  function clearError(field: keyof ReminderFormErrors) {
+  setErrors((previous) => ({
+    ...previous,
+    [field]: undefined
+  }));
+}
 
   async function load() {
     setItems(await billReminderRepository.getAll());
@@ -70,6 +86,7 @@ export default function RemindersScreen() {
     setBeforeDays("1");
     setFrequency("once");
     setFormVisible(true);
+    setErrors({});
   }
 
   function openPicker(mode: "date" | "time") {
@@ -81,45 +98,122 @@ export default function RemindersScreen() {
   function handlePickerChange(_: unknown, selectedDate?: Date) {
     if (selectedDate) {
       setPickerValue(selectedDate);
-      if (pickerMode === "date") setDueDate(formatDate(selectedDate));
-      else setTime(formatTime(selectedDate));
+      if (pickerMode === "date") {
+        setDueDate(formatDate(selectedDate));
+        clearError("dueDate");
+      } else {
+        setTime(formatTime(selectedDate));
+        clearError("time");
+      }
     }
     if (Platform.OS !== "ios") setPickerVisible(false);
   }
 
-  async function addReminder() {
-    const value = Number(amount);
-    if (!title.trim() || !Number.isFinite(value) || value < 0 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
-        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ||
-        !Number.isInteger(Number(beforeDays)) || Number(beforeDays) < 0) {
-      Alert.alert("Invalid details", "Enter a title, valid amount, date and time.");
-      return;
-    }
+async function addReminder() {
+  const nextErrors: ReminderFormErrors = {};
+  const value = Number(amount);
+  const days = Number(beforeDays);
+  const parsedDueDate = parseDate(dueDate, time);
 
-    setSaving(true);
+  if (!title.trim()) {
+    nextErrors.title = "Enter a bill name.";
+  }
+
+  if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
+    nextErrors.amount = "Enter a valid amount greater than zero.";
+  } else if (!Number.isSafeInteger(Math.round(value * 100))) {
+    nextErrors.amount = "Amount is too large.";
+  }
+
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
+    Number.isNaN(parsedDueDate.getTime()) ||
+    formatDate(parsedDueDate) !== dueDate
+  ) {
+    nextErrors.dueDate = "Choose a valid due date.";
+  }
+
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    nextErrors.time = "Choose a valid reminder time.";
+  }
+
+  if (
+    !beforeDays.trim() ||
+    !Number.isInteger(days) ||
+    days < 0 ||
+    days > 365
+  ) {
+    nextErrors.beforeDays = "Enter a number between 0 and 365.";
+  }
+
+  if (Object.keys(nextErrors).length > 0) {
+    setErrors(nextErrors);
+    return;
+  }
+
+  const notificationDate = new Date(parsedDueDate);
+  notificationDate.setDate(notificationDate.getDate() - days);
+
+  if (notificationDate.getTime() <= Date.now()) {
+    setErrors({
+      dueDate: "Reminder date and time must be in the future. Reduce reminder days or choose a later date."
+    });
+    return;
+  }
+
+  setErrors({});
+  setSaving(true);
+
+  try {
+    let id: string;
+
     try {
-      const id = await billReminderRepository.create({
+      id = await billReminderRepository.create({
         title: title.trim(),
         amount: Math.round(value * 100),
         dueDate,
         reminderTime: time,
-        remindBeforeDays: Number(beforeDays),
+        remindBeforeDays: days,
         repeatFrequency: frequency
       });
-
-      const reminder = await billReminderRepository.getById(id);
-      if (reminder) await scheduleBillReminder(reminder);
-
-      setFormVisible(false);
-      await load();
-      Alert.alert("Saved", "Bill reminder has been created.");
     } catch (error) {
-      Alert.alert("Unable to save", error instanceof Error ? error.message : "Please try again.");
-    } finally {
-      setSaving(false);
+      Alert.alert(
+        "Unable to save reminder",
+        error instanceof Error ? error.message : "Please try again."
+      );
+      return;
     }
+
+    let schedulingError: unknown = null;
+
+    try {
+      const reminder = await billReminderRepository.getById(id);
+      if (!reminder) {
+        throw new Error("Unable to load the saved reminder for scheduling.");
+      }
+      await scheduleBillReminder(reminder);
+    } catch (error) {
+      schedulingError = error;
+    }
+
+    setFormVisible(false);
+    await load();
+
+    if (schedulingError) {
+      Alert.alert(
+        "Reminder saved, but notification setup failed",
+        schedulingError instanceof Error
+          ? schedulingError.message
+          : "Please check notification permissions."
+      );
+    } else {
+      Alert.alert("Saved", "Bill reminder has been created.");
+    }
+  } finally {
+    setSaving(false);
   }
+}
+
 
   async function toggleReminder(item: BillReminder) {
     try {
@@ -272,51 +366,65 @@ export default function RemindersScreen() {
               showsVerticalScrollIndicator={false}
             >
               <Text style={styles.label}>Bill name</Text>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="e.g. Electricity bill"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-              />
+<TextInput
+  value={title}
+  onChangeText={(value) => {
+    setTitle(value);
+    clearError("title");
+  }}
+  placeholder="e.g. Electricity bill"
+  placeholderTextColor={colors.textMuted}
+  style={[styles.input, errors.title && styles.inputError]}
+/>
+<FormError message={errors.title} style={styles.errorText} />
 
               <Text style={styles.label}>Amount (₹)</Text>
-              <TextInput
-                value={amount}
-                onChangeText={setAmount}
-                placeholder="Enter amount"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="decimal-pad"
-                style={styles.input}
-              />
+<TextInput
+  value={amount}
+  onChangeText={(value) => {
+    setAmount(value);
+    clearError("amount");
+  }}
+  placeholder="Enter amount"
+  placeholderTextColor={colors.textMuted}
+  keyboardType="decimal-pad"
+  style={[styles.input, errors.amount && styles.inputError]}
+/>
+<FormError message={errors.amount} style={styles.errorText} />
 
               <Text style={styles.label}>Due date</Text>
               <TouchableOpacity
                 onPress={() => openPicker("date")}
-                style={styles.pickerButton}
+                style={[styles.pickerButton,  errors.dueDate && styles.inputError]}
               >
                 <Text style={styles.pickerText}>{dueDate}</Text>
                 <Text style={styles.pickerHint}>Choose date ›</Text>
               </TouchableOpacity>
+              <FormError message={errors.dueDate} style={styles.errorText} />
 
               <Text style={styles.label}>Reminder time</Text>
               <TouchableOpacity
                 onPress={() => openPicker("time")}
-                style={styles.pickerButton}
+                style={[styles.pickerButton, errors.time && styles.inputError]}
               >
                 <Text style={styles.pickerText}>{time}</Text>
                 <Text style={styles.pickerHint}>Choose time ›</Text>
               </TouchableOpacity>
+              <FormError message={errors.time} style={styles.errorText} />
 
               <Text style={styles.label}>Remind before (days)</Text>
               <TextInput
                 value={beforeDays}
-                onChangeText={setBeforeDays}
+                onChangeText={(value) => {
+                  setBeforeDays(value);
+                  clearError("beforeDays");
+                }}
                 placeholder="1"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
-                style={styles.input}
+                style={[styles.input, errors.beforeDays && styles.inputError]}
               />
+              <FormError message={errors.beforeDays} style={styles.errorText} />
 
               <Text style={styles.label}>Repeat frequency</Text>
               <View style={styles.frequencyRow}>
@@ -400,6 +508,17 @@ export default function RemindersScreen() {
       )}
     </SafeAreaView>
   );
+}
+
+function FormError({
+  message,
+  style
+}: {
+  message?: string;
+  style: { color: string; fontSize: number; marginTop: number };
+}) {
+  if (!message) return null;
+  return <Text style={style}>{message}</Text>;
 }
 
 function createStyles(colors: Record<string, string>) {
@@ -750,6 +869,15 @@ function createStyles(colors: Record<string, string>) {
       fontSize: 17,
       fontWeight: "700",
       color: colors.text
-    }
+    },
+    errorText: {
+  color: colors.expense,
+  fontSize: 12,
+  marginTop: -5
+},
+inputError: {
+  borderColor: colors.expense
+},
+
   });
 }
