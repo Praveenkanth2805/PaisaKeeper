@@ -2,7 +2,7 @@
   "expo": {
     "name": "PaisaKeeper",
     "slug": "paisakeeper",
-    "icon": "./assets/icons/app-icon.png",
+    "icon": "./assets/icons/icon.png",
     "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "paisakeeper",
@@ -21,7 +21,7 @@
       [
   "expo-notifications",
   {
-    "icon": "./assets/icons/notification-icon.png",
+    "icon": "./assets/icons/notification.png",
     "color": "#4F46E5"
   }
 ],
