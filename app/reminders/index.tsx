@@ -135,14 +135,28 @@ export default function RemindersScreen() {
   function handlePickerChange(_: unknown, selectedDate?: Date) {
     if (selectedDate) {
       setPickerValue(selectedDate);
+
+      const nextDueDate =
+        pickerMode === "date" ? formatDate(selectedDate) : dueDate;
+      const nextTime =
+        pickerMode === "time" ? formatTime(selectedDate) : time;
+
       if (pickerMode === "date") {
-        setDueDate(formatDate(selectedDate));
-        clearError("dueDate");
+        setDueDate(nextDueDate);
       } else {
-        setTime(formatTime(selectedDate));
-        clearError("time");
+        setTime(nextTime);
       }
+
+      const selectedDateTime = parseDate(nextDueDate, nextTime);
+      const isPastOrCurrent = selectedDateTime.getTime() <= Date.now();
+
+      setErrors((previous) => ({
+        ...previous,
+        dueDate: isPastOrCurrent ? "Choose a future date." : undefined,
+        time: isPastOrCurrent ? "Choose a future time." : undefined
+      }));
     }
+
     if (Platform.OS !== "ios") setPickerVisible(false);
   }
 
@@ -179,7 +193,8 @@ export default function RemindersScreen() {
       !nextErrors.time &&
       parsedDueDate.getTime() <= Date.now()
     ) {
-      nextErrors.dueDate = "Due date and time must be later than the current time.";
+      nextErrors.dueDate = "Choose a future date.";
+      nextErrors.time = "Choose a future time.";
     }
 
     if (
