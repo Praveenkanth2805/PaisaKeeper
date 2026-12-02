@@ -40,6 +40,22 @@ function formatTime(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+function formatDisplayDate(value: string): string {
+  const [year, month, day] = value.split("-");
+  return `${day}-${month}-${year}`;
+}
+
+function formatDisplayTime(value: string): string {
+  const [hours, minutes] = value.split(":").map(Number);
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
 function parseDate(date: string, time: string): Date {
   const [year, month, day] = date.split("-").map(Number);
   const [hours, minutes] = time.split(":").map(Number);
@@ -50,10 +66,11 @@ export default function RemindersScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [items, setItems] = useState<BillReminder[]>([]);
+  const [editingReminder, setEditingReminder] = useState<BillReminder | null>(null);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState(() => formatDate(new Date()));
-  const [time, setTime] = useState("09:00");
+  const [time, setTime] = useState(() => formatTime(new Date()));
   const [beforeDays, setBeforeDays] = useState("1");
   const [frequency, setFrequency] = useState<RepeatFrequency>("once");
   const [saving, setSaving] = useState(false);
@@ -62,6 +79,10 @@ export default function RemindersScreen() {
   const [pickerMode, setPickerMode] = useState<"date" | "time">("date");
   const [pickerValue, setPickerValue] = useState(() => new Date());
   const [errors, setErrors] = useState<ReminderFormErrors>({});
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "warning";
+    message: string;
+  } | null>(null);
 
   function clearError(field: keyof ReminderFormErrors) {
   setErrors((previous) => ({
@@ -79,14 +100,29 @@ export default function RemindersScreen() {
   }, []);
 
   function openForm() {
+    setEditingReminder(null);
     setTitle("");
     setAmount("");
     setDueDate(formatDate(new Date()));
-    setTime("09:00");
+    setTime(formatTime(new Date()));
     setBeforeDays("1");
     setFrequency("once");
     setFormVisible(true);
     setErrors({});
+    setFeedback(null);
+  }
+
+  function openEditForm(item: BillReminder) {
+    setEditingReminder(item);
+    setTitle(item.title);
+    setAmount((item.amount / 100).toString());
+    setDueDate(item.dueDate);
+    setTime(item.reminderTime);
+    setBeforeDays(String(item.remindBeforeDays));
+    setFrequency(item.repeatFrequency);
+    setErrors({});
+    setFeedback(null);
+    setFormVisible(true);
   }
 
   function openPicker(mode: "date" | "time") {
@@ -109,112 +145,145 @@ export default function RemindersScreen() {
     if (Platform.OS !== "ios") setPickerVisible(false);
   }
 
-async function addReminder() {
-  const nextErrors: ReminderFormErrors = {};
-  const value = Number(amount);
-  const days = Number(beforeDays);
-  const parsedDueDate = parseDate(dueDate, time);
+  async function addReminder() {
+    const nextErrors: ReminderFormErrors = {};
+    const value = Number(amount);
+    const days = Number(beforeDays);
+    const parsedDueDate = parseDate(dueDate, time);
 
-  if (!title.trim()) {
-    nextErrors.title = "Enter a bill name.";
-  }
+    if (!title.trim()) {
+      nextErrors.title = "Enter a bill name.";
+    }
 
-  if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
-    nextErrors.amount = "Enter a valid amount greater than zero.";
-  } else if (!Number.isSafeInteger(Math.round(value * 100))) {
-    nextErrors.amount = "Amount is too large.";
-  }
+    if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
+      nextErrors.amount = "Enter a valid amount greater than zero.";
+    } else if (!Number.isSafeInteger(Math.round(value * 100))) {
+      nextErrors.amount = "Amount is too large.";
+    }
 
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
-    Number.isNaN(parsedDueDate.getTime()) ||
-    formatDate(parsedDueDate) !== dueDate
-  ) {
-    nextErrors.dueDate = "Choose a valid due date.";
-  }
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
+      Number.isNaN(parsedDueDate.getTime()) ||
+      formatDate(parsedDueDate) !== dueDate
+    ) {
+      nextErrors.dueDate = "Choose a valid due date.";
+    }
 
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-    nextErrors.time = "Choose a valid reminder time.";
-  }
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+      nextErrors.time = "Choose a valid reminder time.";
+    }
 
-  if (
-    !beforeDays.trim() ||
-    !Number.isInteger(days) ||
-    days < 0 ||
-    days > 365
-  ) {
-    nextErrors.beforeDays = "Enter a number between 0 and 365.";
-  }
+    if (
+      !beforeDays.trim() ||
+      !Number.isInteger(days) ||
+      days < 0 ||
+      days > 365
+    ) {
+      nextErrors.beforeDays = "Enter a number between 0 and 365.";
+    }
 
-  if (Object.keys(nextErrors).length > 0) {
-    setErrors(nextErrors);
-    return;
-  }
-
-  const notificationDate = new Date(parsedDueDate);
-  notificationDate.setDate(notificationDate.getDate() - days);
-
-  if (notificationDate.getTime() <= Date.now()) {
-    setErrors({
-      dueDate: "Reminder date and time must be in the future. Reduce reminder days or choose a later date."
-    });
-    return;
-  }
-
-  setErrors({});
-  setSaving(true);
-
-  try {
-    let id: string;
-
-    try {
-      id = await billReminderRepository.create({
-        title: title.trim(),
-        amount: Math.round(value * 100),
-        dueDate,
-        reminderTime: time,
-        remindBeforeDays: days,
-        repeatFrequency: frequency
-      });
-    } catch (error) {
-      Alert.alert(
-        "Unable to save reminder",
-        error instanceof Error ? error.message : "Please try again."
-      );
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
       return;
     }
 
-    let schedulingError: unknown = null;
+    const notificationDate = new Date(parsedDueDate);
+    notificationDate.setDate(notificationDate.getDate() - days);
+
+    if (notificationDate.getTime() <= Date.now()) {
+      setErrors({
+        dueDate: "Reminder date and time must be in the future. Reduce reminder days or choose a later date."
+      });
+      return;
+    }
+
+    setErrors({});
+    setSaving(true);
+
+    const input = {
+      title: title.trim(),
+      amount: Math.round(value * 100),
+      dueDate,
+      reminderTime: time,
+      remindBeforeDays: days,
+      repeatFrequency: frequency
+    };
+
+    const currentEditing = editingReminder;
+    let oldNotificationsCancelled = false;
 
     try {
-      const reminder = await billReminderRepository.getById(id);
-      if (!reminder) {
-        throw new Error("Unable to load the saved reminder for scheduling.");
+      let id: string;
+
+      try {
+        if (currentEditing) {
+          await cancelBillReminder(currentEditing);
+          oldNotificationsCancelled = true;
+          await billReminderRepository.update(currentEditing.id, input);
+          id = currentEditing.id;
+        } else {
+          id = await billReminderRepository.create(input);
+        }
+      } catch (error) {
+        if (currentEditing && oldNotificationsCancelled) {
+          try {
+            const original = await billReminderRepository.getById(currentEditing.id);
+            if (original?.isEnabled) {
+              await scheduleBillReminder(original);
+            }
+          } catch {
+            setFeedback({
+              type: "warning",
+              message: "Update failed and the previous notification could not be restored. Please review this reminder."
+            });
+          }
+        }
+
+        Alert.alert(
+          currentEditing ? "Unable to update reminder" : "Unable to save reminder",
+          error instanceof Error ? error.message : "Please try again."
+        );
+        return;
       }
-      await scheduleBillReminder(reminder);
-    } catch (error) {
-      schedulingError = error;
-    }
 
-    setFormVisible(false);
-    await load();
+      let schedulingError: unknown = null;
 
-    if (schedulingError) {
-      Alert.alert(
-        "Reminder saved, but notification setup failed",
-        schedulingError instanceof Error
-          ? schedulingError.message
-          : "Please check notification permissions."
-      );
-    } else {
-      Alert.alert("Saved", "Bill reminder has been created.");
+      try {
+        const reminder = await billReminderRepository.getById(id);
+        if (!reminder) {
+          throw new Error("Unable to load the saved reminder for scheduling.");
+        }
+
+        if (reminder.isEnabled) {
+          await scheduleBillReminder(reminder);
+        }
+      } catch (error) {
+        schedulingError = error;
+      }
+
+      setFormVisible(false);
+      setEditingReminder(null);
+      await load();
+
+      if (schedulingError) {
+        setFeedback({
+          type: "warning",
+          message: schedulingError instanceof Error
+            ? `Reminder ${currentEditing ? "updated" : "saved"}, but notification setup failed: ${schedulingError.message}`
+            : "Reminder saved, but notification setup failed. Please check notification permissions."
+        });
+      } else {
+        setFeedback({
+          type: "success",
+          message: currentEditing
+            ? "Bill reminder updated successfully."
+            : "Bill reminder created successfully."
+        });
+      }
+    } finally {
+      setSaving(false);
     }
-  } finally {
-    setSaving(false);
   }
-}
-
-
   async function toggleReminder(item: BillReminder) {
     try {
       if (item.isEnabled) {
@@ -259,6 +328,20 @@ async function addReminder() {
       >
         <AppHeader title="Bill Reminders" subtitle="Keep track of upcoming payments." showBack />
 
+        {feedback && (
+          <View style={[
+            styles.feedbackCard,
+            feedback.type === "success"
+              ? styles.feedbackSuccess
+              : styles.feedbackWarning
+          ]}>
+            <Text style={styles.feedbackText}>{feedback.message}</Text>
+            <TouchableOpacity onPress={() => setFeedback(null)}>
+              <Text style={styles.feedbackClose}>✕</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Your reminders</Text>
           <Text style={styles.summaryCount}>{items.length}</Text>
@@ -287,9 +370,9 @@ async function addReminder() {
                     <Text style={styles.amountText}>
                       ₹{(item.amount / 100).toFixed(2)}
                     </Text>
-                    <Text style={styles.muted}>Due: {item.dueDate}</Text>
+                    <Text style={styles.muted}>Due: {formatDisplayDate(item.dueDate)}</Text>
                     <Text style={styles.muted}>
-                      {item.reminderTime} · {item.repeatFrequency}
+                      {formatDisplayTime(item.reminderTime)} · {item.repeatFrequency}
                     </Text>
                   </View>
                   <View style={styles.actions}>
@@ -306,6 +389,12 @@ async function addReminder() {
                       ]}>
                         {item.isEnabled ? "Active" : "Paused"}
                       </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => openEditForm(item)}
+                      style={styles.editButton}
+                    >
+                      <Text style={styles.edit}>Edit</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => removeReminder(item)}
@@ -345,9 +434,11 @@ async function addReminder() {
             <View style={styles.sheetHandle} />
             <View style={styles.formHeader}>
               <View style={styles.formHeaderInfo}>
-                <Text style={styles.formTitle}>New bill reminder</Text>
+                <Text style={styles.formTitle}>{editingReminder ? "Edit bill reminder" : "New bill reminder"}</Text>
                 <Text style={styles.formSubtitle}>
-                  Set up a reminder for your upcoming payment.
+                  {editingReminder
+                    ? "Update your bill reminder details."
+                    : "Set up a reminder for your upcoming payment."}
                 </Text>
               </View>
               <TouchableOpacity
@@ -397,7 +488,7 @@ async function addReminder() {
                 onPress={() => openPicker("date")}
                 style={[styles.pickerButton,  errors.dueDate && styles.inputError]}
               >
-                <Text style={styles.pickerText}>{dueDate}</Text>
+                <Text style={styles.pickerText}>{formatDisplayDate(dueDate)}</Text>
                 <Text style={styles.pickerHint}>Choose date ›</Text>
               </TouchableOpacity>
               <FormError message={errors.dueDate} style={styles.errorText} />
@@ -407,7 +498,7 @@ async function addReminder() {
                 onPress={() => openPicker("time")}
                 style={[styles.pickerButton, errors.time && styles.inputError]}
               >
-                <Text style={styles.pickerText}>{time}</Text>
+                <Text style={styles.pickerText}>{formatDisplayTime(time)}</Text>
                 <Text style={styles.pickerHint}>Choose time ›</Text>
               </TouchableOpacity>
               <FormError message={errors.time} style={styles.errorText} />
@@ -462,7 +553,9 @@ async function addReminder() {
                 style={[styles.saveButton, saving && styles.disabled]}
               >
                 <Text style={styles.saveText}>
-                  {saving ? "Saving..." : "Save Reminder"}
+                  {saving
+                    ? (editingReminder ? "Updating..." : "Saving...")
+                    : (editingReminder ? "Update Reminder" : "Save Reminder")}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -625,6 +718,35 @@ function createStyles(colors: Record<string, string>) {
       color: colors.textSecondary,
       fontSize: 12
     },
+    feedbackCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      gap: 10,
+      marginBottom: 14
+    },
+    feedbackSuccess: {
+      backgroundColor: colors.income + "15",
+      borderColor: colors.income
+    },
+    feedbackWarning: {
+      backgroundColor: colors.expense + "12",
+      borderColor: colors.expense
+    },
+    feedbackText: {
+      color: colors.text,
+      fontSize: 13,
+      flex: 1,
+      lineHeight: 19
+    },
+    feedbackClose: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      fontWeight: "700"
+    },
     actions: {
       gap: 12,
       alignItems: "flex-end"
@@ -645,6 +767,15 @@ function createStyles(colors: Record<string, string>) {
     },
     statusTextEnabled: {
       color: colors.primary
+    },
+    editButton: {
+      paddingVertical: 5,
+      paddingHorizontal: 8
+    },
+    edit: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: "600"
     },
     deleteButton: {
       paddingVertical: 5,

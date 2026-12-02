@@ -45,6 +45,27 @@ export const billReminderRepository = {
     return id;
   },
 
+  async update(id: string, input: CreateBillReminderInput): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync(
+      `UPDATE bill_reminders
+       SET title = ?, amount = ?, dueDate = ?, reminderTime = ?,
+           remindBeforeDays = ?, repeatFrequency = ?,
+           updatedAt = ?, version = version + 1, syncStatus = 'pending'
+       WHERE id = ? AND deletedAt IS NULL`,
+      [
+        input.title.trim(),
+        input.amount,
+        input.dueDate,
+        input.reminderTime,
+        input.remindBeforeDays,
+        input.repeatFrequency,
+        new Date().toISOString(),
+        id
+      ]
+    );
+  },
+
   async updateScheduleId(id: string, notificationIds: string[]): Promise<void> {
     const db = await getDatabase();
     await db.runAsync(
