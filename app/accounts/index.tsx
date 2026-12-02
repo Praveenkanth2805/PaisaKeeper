@@ -48,6 +48,7 @@ const deleteAccount = useAccountStore((state) => state.deleteAccount);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState("");
+  const [balanceError, setBalanceError] = useState("");
   const [openingBalance, setOpeningBalance] = useState("0");
   const [institution, setInstitution] = useState("");
   const [lastFour, setLastFour] = useState("");
@@ -73,6 +74,7 @@ const [processing, setProcessing] = useState(false);
 const resetForm = () => {
   setName("");
   setNameError("");
+  setBalanceError("");
   setOpeningBalance("0");
   setInstitution("");
   setLastFour("");
@@ -119,15 +121,34 @@ if (duplicate) {
 
 setNameError("");
 
-  if (!editingAccount && (!Number.isFinite(parsedBalance) || parsedBalance < 0)) {
-    Alert.alert("Invalid balance", "Enter a valid opening balance.");
-    return;
+  if (!editingAccount) {
+    const balanceValue = openingBalance.trim();
+
+    if (!balanceValue) {
+      setBalanceError("Opening balance is required.");
+      return;
+    }
+
+    if (!/^-?\d+(\.\d{1,2})?$/.test(balanceValue)) {
+      setBalanceError("Enter a valid amount with up to 2 decimal places.");
+      return;
+    }
+
+    if (!Number.isFinite(parsedBalance) || parsedBalance < 0) {
+      setBalanceError("Opening balance cannot be negative.");
+      return;
+    }
+
+    const balanceInPaise = Math.round(parsedBalance * 100);
+
+    if (!Number.isSafeInteger(balanceInPaise)) {
+      setBalanceError("The amount is too large.");
+      return;
+    }
   }
+
+  setBalanceError("");
   const balanceInPaise = Math.round(parsedBalance * 100);
-  if (!editingAccount && !Number.isSafeInteger(balanceInPaise)) {
-    Alert.alert("Invalid balance", "The amount is too large.");
-    return;
-  }
   const typeConfig = ACCOUNT_TYPES.find((item) => item.value === selectedType)!;
   setSaving(true);
   try {
@@ -414,12 +435,14 @@ const handleRestore = async (account: Account) => {
     <Text style={styles.fieldLabel}>Opening balance (₹)</Text>
     <TextInput
       value={openingBalance}
-      onChangeText={setOpeningBalance}
+      onChangeText={(value) => { const cleaned = value.replace(/[^\d.]/g, ""); const firstDot = cleaned.indexOf("."); const normalized = firstDot === -1 ? cleaned : cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, ""); setOpeningBalance(normalized); setBalanceError(""); }}
+      onBlur={() => { const value = openingBalance.trim(); if (value && /^\d+(\.\d*)?$/.test(value)) setOpeningBalance(Number(value).toFixed(2)); }}
       placeholder="0.00"
       placeholderTextColor="#94A3B8"
       keyboardType="decimal-pad"
-      style={styles.input}
+      style={[styles.input, balanceError ? styles.inputError : null]}
     />
+    {balanceError ? <Text style={styles.errorText}>{balanceError}</Text> : null}
   </>
 )}
 
