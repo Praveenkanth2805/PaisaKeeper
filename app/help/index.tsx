@@ -40,7 +40,7 @@ const faqs = [
   },
   {
     question: "Can I change the app appearance?",
-    answer: "Open Profile → Settings to choose Light, Dark or System theme."
+    answer: "Open Profile, then Settings to choose Light, Dark or System theme."
   }
 ];
 

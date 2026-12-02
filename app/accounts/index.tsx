@@ -16,7 +16,8 @@ import {
 } from "react-native";
 import { useAccountStore } from "@/store/account.store";
 import type { Account } from "@/types/account.types";
-import { ConfirmModal } from "@/components/common/ConfirmModal"; 
+import { ConfirmModal } from "@/components/common/ConfirmModal";
+import { MoreVertical, X } from "lucide-react-native"; 
 
 const ACCOUNT_TYPES: { label: string; value: Account["type"]; color: string; icon: string }[] = [
   { label: "Cash", value: "cash", color: "#16A34A", icon: "wallet" },
@@ -297,7 +298,7 @@ const handleRestore = async (account: Account) => {
                 hitSlop={10}
                 style={styles.moreButton}
               >
-                <Text style={styles.moreButtonText}>•••</Text>
+                <MoreVertical size={20} color="#64748B" />
               </Pressable>
             </View>
           ))
@@ -383,7 +384,7 @@ const handleRestore = async (account: Account) => {
                 disabled={saving}
                 hitSlop={8}
               >
-                <Text style={styles.closeButtonText}>✕</Text>
+                <X size={18} color="#64748B" />
               </Pressable>
             </View>
 

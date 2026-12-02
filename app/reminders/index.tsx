@@ -11,7 +11,16 @@ import { useTheme } from "@/hooks/useTheme";
 import { billReminderRepository } from "@/features/notifications/bill-reminder.repository";
 import { scheduleBillReminder, cancelBillReminder } from "@/features/notifications/bill-reminder.utils";
 import type { BillReminder, RepeatFrequency } from "@/features/notifications/bill-reminder.types";
-import { CalendarClock } from "lucide-react-native";
+import {
+  CalendarClock,
+  X,
+  MoreVertical,
+  Plus,
+  Pencil,
+  Pause,
+  Play,
+  Trash2
+} from "lucide-react-native";
 
 type ReminderFormErrors = {
   title?: string;
@@ -361,7 +370,7 @@ export default function RemindersScreen() {
           ]}>
             <Text style={styles.feedbackText}>{feedback.message}</Text>
             <TouchableOpacity onPress={() => setFeedback(null)}>
-              <Text style={styles.feedbackClose}>✕</Text>
+              <X size={16} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
         )}
@@ -417,7 +426,7 @@ export default function RemindersScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Actions for ${item.title}`}
                     >
-                      <Text style={styles.menuIcon}>⋮</Text>
+                      <MoreVertical size={20} color={colors.textSecondary} />
                     </TouchableOpacity>
                   </View>
 
@@ -434,7 +443,7 @@ export default function RemindersScreen() {
           activeOpacity={0.85}
           style={styles.ctaButton}
         >
-          <Text style={styles.ctaIcon}>＋</Text>
+          <Plus size={19} color="#FFFFFF" />
           <Text style={styles.ctaText}>Add Bill Reminder</Text>
         </TouchableOpacity>
       </View>
@@ -464,7 +473,7 @@ export default function RemindersScreen() {
                 onPress={() => setFormVisible(false)}
                 style={styles.closeButton}
               >
-                <Text style={styles.closeText}>✕</Text>
+                <X size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -606,7 +615,7 @@ export default function RemindersScreen() {
                 onPress={() => setSelectedActionReminder(null)}
                 style={styles.closeButton}
               >
-                <Text style={styles.closeText}>✕</Text>
+                <X size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -618,7 +627,7 @@ export default function RemindersScreen() {
                 if (item) openEditForm(item);
               }}
             >
-              <Text style={styles.actionRowIcon}>✎</Text>
+              <Pencil size={18} color={colors.textSecondary} />
               <Text style={styles.actionRowText}>Edit reminder</Text>
             </TouchableOpacity>
 
@@ -630,9 +639,7 @@ export default function RemindersScreen() {
                 if (item) void toggleReminder(item);
               }}
             >
-              <Text style={styles.actionRowIcon}>
-                {selectedActionReminder?.isEnabled ? "Ⅱ" : "▶"}
-              </Text>
+              {selectedActionReminder?.isEnabled ? <Pause size={18} color={colors.textSecondary} /> : <Play size={18} color={colors.textSecondary} />}
               <Text style={styles.actionRowText}>
                 {selectedActionReminder?.isEnabled ? "Pause reminder" : "Resume reminder"}
               </Text>
@@ -646,7 +653,7 @@ export default function RemindersScreen() {
                 if (item) removeReminder(item);
               }}
             >
-              <Text style={[styles.actionRowIcon, { color: colors.expense }]}>⌫</Text>
+              <Trash2 size={18} color={colors.expense} />
               <Text style={styles.actionDeleteText}>Delete reminder</Text>
             </TouchableOpacity>
           </View>

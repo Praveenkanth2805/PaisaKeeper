@@ -1,5 +1,6 @@
-﻿
+
 import { AppHeader } from "@/components/common/AppHeader";
+import { X } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -214,7 +215,7 @@ export default function SavingsScreen() {
                 <Text style={styles.modalSubtitle}>Give your savings a purpose</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeForm} disabled={saving} hitSlop={8}>
-                <Text style={styles.closeButtonText}>✕</Text>
+                <X size={18} color="#64748B" />
               </Pressable>
             </View>
 

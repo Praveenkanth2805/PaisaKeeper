@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View
 } from "react-native";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import {
   financeRepository,
   type MonthlyReport
@@ -54,7 +55,7 @@ export default function ReportsScreen() {
       <AppHeader title="Reports" subtitle="Understand where your money goes." showBack />
       <View style={styles.monthPicker}>
         <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.monthButton}>
-          <Text style={styles.arrow}>‹</Text>
+           <ChevronLeft size={20} color="#64748B" />
         </TouchableOpacity>
         <Text style={styles.monthText}>{monthLabel(month)}</Text>
         <TouchableOpacity
@@ -62,7 +63,7 @@ export default function ReportsScreen() {
           style={styles.monthButton}
           disabled={month >= new Date().toISOString().slice(0, 7)}
         >
-          <Text style={styles.arrow}>›</Text>
+          <ChevronRight size={20} color="#64748B" />
         </TouchableOpacity>
       </View>
       {loading ? <Text style={styles.muted}>Loading report...</Text> : report && (

@@ -16,6 +16,7 @@ import {
   TextInput,
   View
 } from "react-native";
+import { X } from "lucide-react-native";
 import { financeRepository, type Budget } from "@/features/finance/finance.repository";
 import { formatCurrency, rupeesToPaise } from "@/utils/currency";
 import { EXPENSE_CATEGORIES } from "@/constants/categories";
@@ -229,7 +230,7 @@ export default function BudgetsScreen() {
                 <Text style={styles.modalSubtitle}>{formatMonth(currentMonth)}</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeForm} disabled={saving} hitSlop={8}>
-                <Text style={styles.closeButtonText}>✕</Text>
+                <X size={18} color="#64748B" />
               </Pressable>
             </View>
 

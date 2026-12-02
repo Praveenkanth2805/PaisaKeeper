@@ -289,7 +289,7 @@ useEffect(() => {
       </View>
 
       <View style={styles.field}>
-        <AppText size={13} variant="semibold">Amount (â‚¹)</AppText>
+        <AppText size={13} variant="semibold">Amount (₹)</AppText>
         <TextInput
           value={amount}
           onChangeText={(value) => {
