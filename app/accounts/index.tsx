@@ -363,7 +363,7 @@ const handleRestore = async (account: Account) => {
       >
         <KeyboardAvoidingView
           style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <Pressable
             style={styles.modalBackdrop}
@@ -392,6 +392,8 @@ const handleRestore = async (account: Account) => {
               style={styles.formScroll}
               contentContainerStyle={styles.formContent}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
               showsVerticalScrollIndicator={false}
             >
               <Text style={styles.fieldLabel}>Account type</Text>
@@ -507,7 +509,7 @@ const handleRestore = async (account: Account) => {
 <Modal
   visible={!!selectedMenuAccount}
   transparent
-  animationType="fade"
+  animationType="slide"
   onRequestClose={() => setSelectedMenuAccount(null)}
   statusBarTranslucent
 >
@@ -579,14 +581,14 @@ const styles = StyleSheet.create({
   moreButtonText: { color: "#64748B", fontSize: 17, fontWeight: "800" },
   modalOverlay: { flex: 1, justifyContent: "flex-end" },
   modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.45)" },
-  modalCard: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 12, paddingHorizontal: 20, paddingBottom: Platform.OS === "ios" ? 30 : 20, maxHeight: "90%" },
+  modalCard: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 12, paddingHorizontal: 20, paddingBottom: Platform.OS === "ios" ? 30 : 12, maxHeight: "90%", flexShrink: 1 },
   modalHandle: { width: 42, height: 5, borderRadius: 3, backgroundColor: "#CBD5E1", alignSelf: "center", marginBottom: 18 },
   modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
   modalTitle: { color: "#0F172A", fontSize: 20, fontWeight: "800" },
   modalSubtitle: { color: "#64748B", fontSize: 12, marginTop: 4 },
   closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
   closeButtonText: { color: "#64748B", fontSize: 15, fontWeight: "700" },
-  formScroll: { flexShrink: 1 },
+  formScroll: { flexGrow: 0, flexShrink: 1 },
   formContent: { paddingBottom: 12 },
   fieldLabel: { color: "#334155", fontSize: 12, fontWeight: "700", marginBottom: 7, marginTop: 12 },
   typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
