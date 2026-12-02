@@ -1,5 +1,6 @@
 
 import { AppHeader } from "@/components/common/AppHeader";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -42,6 +43,8 @@ export default function BudgetsScreen() {
   const [loading, setLoading] = useState(true);
   const [formVisible, setFormVisible] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [budgetToDelete, setBudgetToDelete] = useState<Budget | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -122,23 +125,27 @@ export default function BudgetsScreen() {
   };
 
   const removeBudget = (id: string) => {
-    Alert.alert("Delete budget?", "This will remove this month's budget.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await financeRepository.deleteBudget(id);
-            await load();
-          } catch (error) {
-            Alert.alert("Unable to delete", error instanceof Error ? error.message : "Please try again.");
-          }
-        }
-      }
-    ]);
+    const selectedBudget = budgets.find((budget) => budget.id === id);
+    if (selectedBudget) setBudgetToDelete(selectedBudget);
   };
 
+  const confirmDeleteBudget = async () => {
+    if (!budgetToDelete || deleting) return;
+
+    setDeleting(true);
+    try {
+      await financeRepository.deleteBudget(budgetToDelete.id);
+      setBudgetToDelete(null);
+      await load();
+    } catch (error) {
+      Alert.alert(
+        "Unable to delete",
+        error instanceof Error ? error.message : "Please try again."
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
@@ -282,6 +289,20 @@ export default function BudgetsScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      <ConfirmModal
+        visible={budgetToDelete !== null}
+        title="Delete budget?"
+        message="This will remove this month's budget. Your existing transactions will not be affected."
+        confirmText="Delete budget"
+        cancelText="Cancel"
+        variant="danger"
+        icon="trash"
+        loading={deleting}
+        onConfirm={confirmDeleteBudget}
+        onCancel={() => {
+          if (!deleting) setBudgetToDelete(null);
+        }}
+      />
     </SafeAreaView>
   );
 }
