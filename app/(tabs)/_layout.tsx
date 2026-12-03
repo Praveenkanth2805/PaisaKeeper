@@ -1,6 +1,6 @@
 
 import { Tabs } from "expo-router";
-import { Home, Activity, ChartNoAxesCombined, UserRound } from "lucide-react-native";
+import { Home, Activity, ChartNoAxesCombined, Ellipsis } from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -40,9 +40,9 @@ export default function TabLayout() {
         title: "Insights",
         tabBarIcon: ({ color, size }) => <ChartNoAxesCombined color={color} size={size} />
       }} />
-      <Tabs.Screen name="profile" options={{
-        title: "Profile",
-        tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />
+      <Tabs.Screen name="more" options={{
+        title: "More",
+        tabBarIcon: ({ color, size }) => <Ellipsis color={color} size={size} />
       }} />
     </Tabs>
   );

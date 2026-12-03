@@ -18,6 +18,7 @@ import {
   ChevronRight,
   ShieldCheck,
   Info,
+  Tags,
   CircleHelp,
   ChartNoAxesCombined, Bell
 } from "lucide-react-native";
@@ -71,7 +72,7 @@ function MenuItem({
   );
 }
 
-export default function ProfileScreen() {
+export default function MoreScreen() {
   const { colors } = useTheme();
 
   return (
@@ -85,10 +86,10 @@ export default function ProfileScreen() {
       >
         <View style={styles.header}>
           <AppText size={24} variant="bold">
-            Profile
+            More
           </AppText>
           <AppText size={12} color={colors.textSecondary}>
-            Manage your personal finance workspace
+            Manage your account and app preferences
           </AppText>
         </View>
 
@@ -133,6 +134,13 @@ export default function ProfileScreen() {
               title="Budgets"
               subtitle="Track your spending limits"
               onPress={() => router.push("/budgets")}
+            />
+            <View style={[styles.separator, { backgroundColor: colors.border }]} />
+            <MenuItem
+              icon={<Tags size={19} color={colors.primary} />}
+              title="Manage Categories"
+              subtitle="Add and organize income and expense categories"
+              onPress={() => router.push("/categories")}
             />
             <View style={[styles.separator, { backgroundColor: colors.border }]} />
             <MenuItem
@@ -187,7 +195,7 @@ export default function ProfileScreen() {
             <MenuItem
               icon={<Settings size={19} color={colors.primary} />}
               title="Settings"
-              subtitle="Theme and app preferences"
+              subtitle="Manage appearance and notification preferences"
               onPress={() => router.push("/settings")}
             />
           </AppCard>

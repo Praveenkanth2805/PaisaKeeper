@@ -97,7 +97,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <AppHeader title="Settings" subtitle="Make PaisaKeeper work the way you like." showBack />
+        <AppHeader title="Settings" subtitle="Manage your app preferences." showBack />
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Appearance</Text>
@@ -158,24 +158,6 @@ export default function SettingsScreen() {
           )}
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>About PaisaKeeper</Text>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>App name</Text>
-            <Text style={styles.infoValue}>PaisaKeeper</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Version</Text>
-            <Text style={styles.infoValue}>1.0.0</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Storage</Text>
-            <Text style={styles.infoValue}>On this device</Text>
-          </View>
-          <Text style={styles.privacy}>
-            Your financial records are stored locally on this device. Cloud sync is not enabled yet.
-          </Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );

@@ -150,6 +150,7 @@ useEffect(() => {
             <Stack.Screen name="notifications/index" />
             <Stack.Screen name="help/index" />
             <Stack.Screen name="about/index" />
+            <Stack.Screen name="categories/index" />
           </Stack>
         )}
       </SafeAreaProvider>
