@@ -23,16 +23,17 @@ type NotificationData = {
 
 const schedulingTasks = new Map<string, Promise<void>>();
 
-function runWithReminderLock(
+function runWithReminderLock<T>(
   reminderId: string,
-  task: () => Promise<void>
-): Promise<void> {
+  task: () => Promise<T>
+): Promise<T> {
   const previous = schedulingTasks.get(reminderId) ?? Promise.resolve();
   const current = previous.catch(() => undefined).then(task);
-  schedulingTasks.set(reminderId, current);
+  const queued = current.then(() => undefined, () => undefined);
+  schedulingTasks.set(reminderId, queued);
 
   return current.finally(() => {
-    if (schedulingTasks.get(reminderId) === current) {
+    if (schedulingTasks.get(reminderId) === queued) {
       schedulingTasks.delete(reminderId);
     }
   });
@@ -260,6 +261,20 @@ export function scheduleBillReminder(reminder: BillReminder): Promise<void> {
     scheduleBillReminderInternal(reminder)
   );
 }
+export function withBillReminderLock<T>(
+  reminderId: string,
+  operation: (actions: {
+    schedule: (reminder: BillReminder) => Promise<void>;
+    cancel: (reminder: BillReminder) => Promise<void>;
+  }) => Promise<T>
+): Promise<T> {
+  return runWithReminderLock(reminderId, () =>
+    operation({
+      schedule: scheduleBillReminderInternal,
+      cancel: cancelBillReminderInternal
+    })
+  );
+}
 
 async function refreshReminderInternal(reminder: BillReminder): Promise<void> {
   if (!reminder.isEnabled || reminder.repeatFrequency === "once") return;
@@ -361,18 +376,22 @@ export async function refreshBillReminderSchedules(): Promise<void> {
   }
 }
 
+async function cancelBillReminderInternal(reminder: BillReminder): Promise<void> {
+  const current = await billReminderRepository.getById(reminder.id);
+  const ids = getExistingIds(
+    current?.scheduledNotificationId ?? reminder.scheduledNotificationId
+  );
+
+  if (ids.length) {
+    await cancelNotifications(ids);
+    await notificationInboxRepository.cancelByNotificationIds(ids);
+  }
+
+  await billReminderRepository.updateScheduleId(reminder.id, []);
+}
+
 export async function cancelBillReminder(reminder: BillReminder): Promise<void> {
-  await runWithReminderLock(reminder.id, async () => {
-    const current = await billReminderRepository.getById(reminder.id);
-    const ids = getExistingIds(
-      current?.scheduledNotificationId ?? reminder.scheduledNotificationId
-    );
-
-    if (ids.length) {
-      await cancelNotifications(ids);
-      await notificationInboxRepository.cancelByNotificationIds(ids);
-    }
-
-    await billReminderRepository.updateScheduleId(reminder.id, []);
-  });
+  await runWithReminderLock(reminder.id, () =>
+    cancelBillReminderInternal(reminder)
+  );
 }

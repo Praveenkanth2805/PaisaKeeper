@@ -9,7 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
 import { useTheme } from "@/hooks/useTheme";
 import { billReminderRepository } from "@/features/notifications/bill-reminder.repository";
-import { scheduleBillReminder, cancelBillReminder } from "@/features/notifications/bill-reminder.utils";
+import { withBillReminderLock } from "@/features/notifications/bill-reminder.utils";
 import type { BillReminder, RepeatFrequency } from "@/features/notifications/bill-reminder.types";
 import {
   CalendarClock,
@@ -240,55 +240,56 @@ async function addReminder() {
     };
 
     const currentEditing = editingReminder;
-    let oldNotificationsCancelled = false;
+    let schedulingError: unknown = null;
 
     try {
       let id: string;
 
-      try {
-        if (currentEditing) {
-          await cancelBillReminder(currentEditing);
-          oldNotificationsCancelled = true;
-          await billReminderRepository.update(currentEditing.id, input);
-          id = currentEditing.id;
-        } else {
-          id = await billReminderRepository.create(input);
-        }
-      } catch (error) {
-        if (currentEditing && oldNotificationsCancelled) {
+      if (currentEditing) {
+        id = currentEditing.id;
+
+        await withBillReminderLock(id, async ({ cancel, schedule }) => {
+          const original = await billReminderRepository.getById(id);
+          if (!original) throw new Error("Reminder no longer exists.");
+
           try {
-            const original = await billReminderRepository.getById(currentEditing.id);
-            if (original?.isEnabled) {
-              await scheduleBillReminder(original);
+            await cancel(original);
+            await billReminderRepository.update(id, input);
+          } catch (error) {
+            const latest = await billReminderRepository.getById(id);
+            if (latest?.isEnabled) {
+              try {
+                await schedule(latest);
+              } catch {
+                setFeedback({
+                  type: "warning",
+                  message: "Update failed and the previous notification could not be restored. Please review this reminder."
+                });
+              }
             }
-          } catch {
-            setFeedback({
-              type: "warning",
-              message: "Update failed and the previous notification could not be restored. Please review this reminder."
-            });
+            throw error;
           }
-        }
 
-        Alert.alert(
-          currentEditing ? "Unable to update reminder" : "Unable to save reminder",
-          error instanceof Error ? error.message : "Please try again."
-        );
-        return;
-      }
+          try {
+            const updated = await billReminderRepository.getById(id);
+            if (!updated) throw new Error("Unable to load the updated reminder.");
+            if (updated.isEnabled) await schedule(updated);
+          } catch (error) {
+            schedulingError = error;
+          }
+        });
+      } else {
+        id = await billReminderRepository.create(input);
 
-      let schedulingError: unknown = null;
-
-      try {
-        const reminder = await billReminderRepository.getById(id);
-        if (!reminder) {
-          throw new Error("Unable to load the saved reminder for scheduling.");
-        }
-
-        if (reminder.isEnabled) {
-          await scheduleBillReminder(reminder);
-        }
-      } catch (error) {
-        schedulingError = error;
+        await withBillReminderLock(id, async ({ schedule }) => {
+          try {
+            const reminder = await billReminderRepository.getById(id);
+            if (!reminder) throw new Error("Unable to load the saved reminder for scheduling.");
+            if (reminder.isEnabled) await schedule(reminder);
+          } catch (error) {
+            schedulingError = error;
+          }
+        });
       }
 
       setFormVisible(false);
@@ -310,20 +311,37 @@ async function addReminder() {
             : "Bill reminder created successfully."
         });
       }
+    } catch (error) {
+      Alert.alert(
+        currentEditing ? "Unable to update reminder" : "Unable to save reminder",
+        error instanceof Error ? error.message : "Please try again."
+      );
     } finally {
       setSaving(false);
     }
   }
   async function toggleReminder(item: BillReminder) {
     try {
-      if (item.isEnabled) {
-        await cancelBillReminder(item);
-        await billReminderRepository.setEnabled(item.id, false);
-      } else {
-        await billReminderRepository.setEnabled(item.id, true);
-        const updated = await billReminderRepository.getById(item.id);
-        if (updated) await scheduleBillReminder(updated);
-      }
+      await withBillReminderLock(item.id, async ({ cancel, schedule }) => {
+        const current = await billReminderRepository.getById(item.id);
+        if (!current) return;
+
+        if (current.isEnabled) {
+          try {
+            await cancel(current);
+            await billReminderRepository.setEnabled(item.id, false);
+          } catch (error) {
+            const latest = await billReminderRepository.getById(item.id);
+            if (latest?.isEnabled) await schedule(latest);
+            throw error;
+          }
+        } else {
+          await billReminderRepository.setEnabled(item.id, true);
+          const updated = await billReminderRepository.getById(item.id);
+          if (updated) await schedule(updated);
+        }
+      });
+
       await load();
     } catch (error) {
       Alert.alert("Notification error", error instanceof Error ? error.message : "Please try again.");
@@ -338,8 +356,20 @@ async function addReminder() {
         style: "destructive",
         onPress: async () => {
           try {
-            await cancelBillReminder(item);
-            await billReminderRepository.delete(item.id);
+            await withBillReminderLock(item.id, async ({ cancel, schedule }) => {
+              const current = await billReminderRepository.getById(item.id);
+              if (!current) return;
+
+              try {
+                await cancel(current);
+                await billReminderRepository.delete(item.id);
+              } catch (error) {
+                const latest = await billReminderRepository.getById(item.id);
+                if (latest?.isEnabled) await schedule(latest);
+                throw error;
+              }
+            });
+
             await load();
           } catch {
             Alert.alert("Error", "Could not delete this reminder.");
