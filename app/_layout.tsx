@@ -1,6 +1,6 @@
 ﻿
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator } from "react-native";
+import { View, ActivityIndicator, AppState } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -13,6 +13,7 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { Platform } from "react-native";
 import { notificationInboxRepository } from "@/features/notifications/notification-inbox.repository";
+import { refreshBillReminderSchedules } from "@/features/notifications/bill-reminder.utils";
 
 export default function RootLayout() {
   const { colors, isDark } = useTheme();
@@ -47,30 +48,56 @@ export default function RootLayout() {
   }, []);
 
 useEffect(() => {
-  if (Platform.OS === "web") return;
+  if (!isReady || Platform.OS === "web") return;
+
+  let refreshing = false;
+
+  async function refreshSchedules() {
+    if (refreshing) return;
+
+    refreshing = true;
+    try {
+      await refreshBillReminderSchedules();
+    } catch {
+      // A later foreground refresh can retry scheduling.
+    } finally {
+      refreshing = false;
+    }
+  }
 
   const receivedSubscription = Notifications.addNotificationReceivedListener(
     (notification) => {
       const notificationId = notification.request.identifier;
-      notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+      void notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+      void refreshSchedules();
     }
   );
 
   const responseSubscription = Notifications.addNotificationResponseReceivedListener(
     (response) => {
       const notificationId = response.notification.request.identifier;
-      notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+      void notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+
       const data = response.notification.request.content.data;
       if (data?.type === "bill") router.push("/reminders");
       if (data?.type === "budget") router.push("/budgets");
     }
   );
 
+  const appStateSubscription = AppState.addEventListener("change", (state) => {
+    if (state === "active") {
+      void refreshSchedules();
+    }
+  });
+
+  void refreshSchedules();
+
   return () => {
     receivedSubscription.remove();
     responseSubscription.remove();
+    appStateSubscription.remove();
   };
-}, []);
+}, [isReady]);
 
 
   return (

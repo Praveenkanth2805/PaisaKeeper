@@ -19,7 +19,8 @@ import {
   Pencil,
   Pause,
   Play,
-  Trash2
+  Trash2,
+  CalendarDays, Clock
 } from "lucide-react-native";
 
 type ReminderFormErrors = {
@@ -169,69 +170,65 @@ export default function RemindersScreen() {
     if (Platform.OS !== "ios") setPickerVisible(false);
   }
 
-  async function addReminder() {
-    const nextErrors: ReminderFormErrors = {};
-    const value = Number(amount);
-    const days = Number(beforeDays);
-    const parsedDueDate = parseDate(dueDate, time);
+async function addReminder() {
+  const nextErrors: ReminderFormErrors = {};
+  const value = Number(amount);
+  const supportsAdvance = frequency === "once" ||
+    frequency === "monthly" ||
+    frequency === "yearly";
+  const days = supportsAdvance ? Number(beforeDays) : 0;
+  const parsedDueDate = parseDate(dueDate, time);
 
-    if (!title.trim()) {
-      nextErrors.title = "Enter a bill name.";
-    }
+  if (!title.trim()) {
+    nextErrors.title = "Enter a bill name.";
+  }
 
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
-      nextErrors.amount = "Enter a valid amount greater than zero.";
-    } else if (!Number.isSafeInteger(Math.round(value * 100))) {
-      nextErrors.amount = "Amount is too large.";
-    }
+  if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
+    nextErrors.amount = "Enter a valid amount greater than zero.";
+  } else if (!Number.isSafeInteger(Math.round(value * 100))) {
+    nextErrors.amount = "Amount is too large.";
+  }
 
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
-      Number.isNaN(parsedDueDate.getTime()) ||
-      formatDate(parsedDueDate) !== dueDate
-    ) {
-      nextErrors.dueDate = "Choose a valid due date.";
-    }
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
+    Number.isNaN(parsedDueDate.getTime()) ||
+    formatDate(parsedDueDate) !== dueDate
+  ) {
+    nextErrors.dueDate = "Choose a valid due date.";
+  }
 
-    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-      nextErrors.time = "Choose a valid reminder time.";
-    }
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    nextErrors.time = "Choose a valid reminder time.";
+  }
 
-    if (
-      !nextErrors.dueDate &&
-      !nextErrors.time &&
-      parsedDueDate.getTime() <= Date.now()
-    ) {
-      nextErrors.dueDate = "Choose a future date.";
-      nextErrors.time = "Choose a future time.";
-    }
+  if (
+    !nextErrors.dueDate &&
+    !nextErrors.time &&
+    parsedDueDate.getTime() <= Date.now()
+  ) {
+    nextErrors.dueDate = "Choose a future date.";
+    nextErrors.time = "Choose a future time.";
+  }
 
-    if (
+  if (
+    supportsAdvance &&
+    (
       !beforeDays.trim() ||
       !Number.isInteger(days) ||
       days < 0 ||
       days > 365
-    ) {
-      nextErrors.beforeDays = "Enter a number between 0 and 365.";
-    }
+    )
+  ) {
+    nextErrors.beforeDays = "Enter a number between 0 and 365.";
+  }
 
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      return;
-    }
+  if (Object.keys(nextErrors).length > 0) {
+    setErrors(nextErrors);
+    return;
+  }
 
-    const notificationDate = new Date(parsedDueDate);
-    notificationDate.setDate(notificationDate.getDate() - days);
-
-    if (notificationDate.getTime() <= Date.now()) {
-      setErrors({
-        dueDate: "Reminder date and time must be in the future. Reduce reminder days or choose a later date."
-      });
-      return;
-    }
-
-    setErrors({});
-    setSaving(true);
+  setErrors({});
+  setSaving(true);
 
     const input = {
       title: title.trim(),
@@ -511,45 +508,62 @@ export default function RemindersScreen() {
 <FormError message={errors.amount} style={styles.errorText} />
 
               <Text style={styles.label}>Due date</Text>
-              <TouchableOpacity
-                onPress={() => openPicker("date")}
-                style={[styles.pickerButton,  errors.dueDate && styles.inputError]}
-              >
-                <Text style={styles.pickerText}>{formatDisplayDate(dueDate)}</Text>
-                <Text style={styles.pickerHint}>Choose date ›</Text>
-              </TouchableOpacity>
+<TouchableOpacity
+  onPress={() => openPicker("date")}
+  style={[styles.pickerButton, errors.dueDate && styles.inputError]}
+>
+  <Text style={styles.pickerText}>{formatDisplayDate(dueDate)}</Text>
+  <View style={styles.pickerHint}>
+    <Text style={styles.pickerHintText}>Choose date</Text>
+    <CalendarDays size={16} color={colors.primary} />
+  </View>
+</TouchableOpacity>
               <FormError message={errors.dueDate} style={styles.errorText} />
 
               <Text style={styles.label}>Reminder time</Text>
-              <TouchableOpacity
-                onPress={() => openPicker("time")}
-                style={[styles.pickerButton, errors.time && styles.inputError]}
-              >
-                <Text style={styles.pickerText}>{formatDisplayTime(time)}</Text>
-                <Text style={styles.pickerHint}>Choose time ›</Text>
-              </TouchableOpacity>
+<TouchableOpacity
+  onPress={() => openPicker("time")}
+  style={[styles.pickerButton, errors.time && styles.inputError]}
+>
+  <Text style={styles.pickerText}>{formatDisplayTime(time)}</Text>
+  <View style={styles.pickerHint}>
+    <Text style={styles.pickerHintText}>Choose time</Text>
+    <Clock size={16} color={colors.primary} />
+  </View>
+</TouchableOpacity>
               <FormError message={errors.time} style={styles.errorText} />
 
-              <Text style={styles.label}>Remind before (days)</Text>
-              <TextInput
-                value={beforeDays}
-                onChangeText={(value) => {
-                  setBeforeDays(value);
-                  clearError("beforeDays");
-                }}
-                placeholder="0"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="number-pad"
-                style={[styles.input, errors.beforeDays && styles.inputError]}
-              />
-              <FormError message={errors.beforeDays} style={styles.errorText} />
+{(frequency === "once" || frequency === "monthly" || frequency === "yearly") && (
+  <>
+    <Text style={styles.label}>Remind before (days)</Text>
+    <TextInput
+      value={beforeDays}
+      onChangeText={(value) => {
+        setBeforeDays(value);
+        clearError("beforeDays");
+      }}
+      placeholder="0"
+      placeholderTextColor={colors.textMuted}
+      keyboardType="number-pad"
+      style={[styles.input, errors.beforeDays && styles.inputError]}
+    />
+    <FormError message={errors.beforeDays} style={styles.errorText} />
+  </>
+)}
 
               <Text style={styles.label}>Repeat frequency</Text>
               <View style={styles.frequencyRow}>
                 {frequencies.map((item) => (
                   <TouchableOpacity
                     key={item.value}
-                    onPress={() => setFrequency(item.value)}
+                    onPress={() => {
+  setFrequency(item.value);
+
+  if (item.value === "daily" || item.value === "weekly") {
+    setBeforeDays("0");
+    clearError("beforeDays");
+  }
+}}
                     style={[
                       styles.frequency,
                       frequency === item.value && styles.frequencySelected
@@ -1087,11 +1101,16 @@ function createStyles(colors: Record<string, string>) {
       fontWeight: "600",
       fontSize: 14
     },
-    pickerHint: {
-      color: colors.primary,
-      fontSize: 12,
-      fontWeight: "600"
-    },
+pickerHint: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 4
+},
+pickerHintText: {
+  color: colors.primary,
+  fontSize: 12,
+  fontWeight: "600"
+},
     emptyIconContainer: {
   width: 64,
   height: 64,

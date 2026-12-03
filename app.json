@@ -3,7 +3,7 @@
     "name": "PaisaKeeper",
     "slug": "paisakeeper",
     "icon": "./assets/icons/icon.png",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "scheme": "paisakeeper",
     "userInterfaceStyle": "automatic",
