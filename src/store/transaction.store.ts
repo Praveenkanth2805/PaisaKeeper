@@ -9,6 +9,7 @@ import { transactionRepository } from '@/database/repositories/transaction.repos
 import { initializeDatabase } from '@/database/bootstrap';
 import { useAccountStore } from '@/store/account.store';
 import { evaluateBudgetAlerts } from '@/features/notifications/budget-alert.service';
+import { categoryRepository } from "@/database/repositories/category.repository";
 
 async function runBudgetAlertEvaluation(): Promise<void> {
   try {
@@ -16,6 +17,34 @@ async function runBudgetAlertEvaluation(): Promise<void> {
   } catch {
     // Notification failures must not interrupt transaction operations.
   }
+}
+
+async function resolveCategorySnapshot(
+  categoryId: string | null | undefined,
+  type: "income" | "expense",
+  allowArchived = false
+): Promise<{
+  categoryName: string | null;
+  categoryIcon: string | null;
+  categoryColor: string | null;
+}> {
+  if (!categoryId) {
+    throw new Error("Select a transaction category.");
+  }
+
+  const category = await categoryRepository.getById(categoryId);
+
+  if (!category) throw new Error("Selected category was not found.");
+  if (category.type !== type) throw new Error("Selected category type does not match the transaction.");
+  if (category.isArchived && !allowArchived) {
+    throw new Error("This category is archived. Select an active category.");
+  }
+
+  return {
+    categoryName: category.name,
+    categoryIcon: category.icon,
+    categoryColor: category.color
+  };
 }
 
 interface TransactionState {
@@ -88,6 +117,15 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     await get().hydrate();
 
     const validated = transactionSchema.parse(input);
+  
+    const categorySnapshot = validated.type === "transfer"
+      ? {
+          categoryName: null,
+          categoryIcon: null,
+          categoryColor: null
+        }
+      : await resolveCategorySnapshot(validated.categoryId, validated.type);
+
     const now = new Date().toISOString();
 
     const transaction: Transaction = {
@@ -97,6 +135,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       title: validated.title,
       description: validated.description ?? null,
       categoryId: validated.categoryId ?? null,
+      ...categorySnapshot,
       accountId: validated.accountId,
       destinationAccountId: validated.destinationAccountId ?? null,
       paymentMethod: validated.paymentMethod,
@@ -163,11 +202,39 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
 
     const validated = transactionSchema.parse(updatedInput);
 
+    let categorySnapshot = {
+      categoryName: null as string | null,
+      categoryIcon: null as string | null,
+      categoryColor: null as string | null
+    };
+
+    if (validated.type !== "transfer" && validated.categoryId) {
+      if (validated.categoryId === existing.categoryId) {
+        const category = await categoryRepository.getById(validated.categoryId);
+
+        if (category && category.type !== validated.type) {
+          throw new Error("Selected category type does not match the transaction.");
+        }
+
+        categorySnapshot = {
+          categoryName: existing.categoryName ?? category?.name ?? null,
+          categoryIcon: existing.categoryIcon ?? category?.icon ?? null,
+          categoryColor: existing.categoryColor ?? category?.color ?? null
+        };
+      } else {
+        categorySnapshot = await resolveCategorySnapshot(
+          validated.categoryId,
+          validated.type
+        );
+      }
+    }
+
     const updated: Transaction = {
       ...existing,
       ...validated,
       description: validated.description ?? null,
       categoryId: validated.categoryId ?? null,
+      ...categorySnapshot,
       destinationAccountId: validated.destinationAccountId ?? null,
       updatedAt: new Date().toISOString(),
       version: existing.version + 1,

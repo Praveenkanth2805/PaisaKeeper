@@ -16,6 +16,9 @@ export interface Transaction extends BaseRecord {
   title: string;
   description: string | null;
   categoryId: UUID | null;
+  categoryName?: string | null;
+  categoryIcon?: string | null;
+  categoryColor?: string | null;
   accountId: UUID;
   destinationAccountId: UUID | null;
   paymentMethod: PaymentMethod;

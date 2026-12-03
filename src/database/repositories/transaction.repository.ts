@@ -24,6 +24,9 @@ type TransactionRow = {
   deletedAt: string | null;
   version: number;
   syncStatus: Transaction['syncStatus'];
+  categoryName: string | null;
+  categoryIcon: string | null;
+  categoryColor: string | null;
 };
 
 function mapTransaction(row: TransactionRow): Transaction {
@@ -64,16 +67,20 @@ export const transactionRepository = {
     await db.runAsync(
       `INSERT INTO transactions (
         id, type, amount, title, description, categoryId,
+        categoryName, categoryIcon, categoryColor,
         accountId, destinationAccountId, paymentMethod,
         transactionDate, receiptUri, isRecurring, recurringRuleId,
         createdAt, updatedAt, deletedAt, version, syncStatus
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       transaction.id,
       transaction.type,
       transaction.amount,
       transaction.title,
       transaction.description ?? null,
       transaction.categoryId ?? null,
+      transaction.categoryName ?? null,
+      transaction.categoryIcon ?? null,
+      transaction.categoryColor ?? null,
       transaction.accountId,
       transaction.destinationAccountId ?? null,
       transaction.paymentMethod,
@@ -95,16 +102,20 @@ export const transactionRepository = {
     await db.runAsync(
       `UPDATE transactions SET
         type = ?, amount = ?, title = ?, description = ?,
-        categoryId = ?, accountId = ?, destinationAccountId = ?,
-        paymentMethod = ?, transactionDate = ?, receiptUri = ?,
-        isRecurring = ?, recurringRuleId = ?, updatedAt = ?,
-        deletedAt = ?, version = ?, syncStatus = ?
+        categoryId = ?, categoryName = ?, categoryIcon = ?, categoryColor = ?,
+        accountId = ?, destinationAccountId = ?, paymentMethod = ?,
+        transactionDate = ?, receiptUri = ?, isRecurring = ?,
+        recurringRuleId = ?, updatedAt = ?, deletedAt = ?,
+        version = ?, syncStatus = ?
        WHERE id = ?`,
       transaction.type,
       transaction.amount,
       transaction.title,
       transaction.description ?? null,
       transaction.categoryId ?? null,
+      transaction.categoryName ?? null,
+      transaction.categoryIcon ?? null,
+      transaction.categoryColor ?? null,
       transaction.accountId,
       transaction.destinationAccountId ?? null,
       transaction.paymentMethod,
