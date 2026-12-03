@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAccountStore } from "@/store/account.store";
 import {
   View,
   TextInput,
+  Modal,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,7 +14,14 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { AppText } from "@/components/common/AppText";
 import { AppButton } from "@/components/common/AppButton";
 import { useTheme } from "@/hooks/useTheme";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/constants/categories";
+import { useCategoryStore } from "@/store/category.store";
+import type { Category } from "@/types/category.types";
+import { ALL_CATEGORIES } from "@/constants/categories";
+import {
+  BriefcaseBusiness, Car, ChartNoAxesCombined, Check, CircleEllipsis,
+  Clapperboard, Gift, GraduationCap, HeartPulse, Plus, Receipt,
+  ShoppingBag, Store, Utensils, X
+} from "lucide-react-native";
 import { rupeesToPaise } from "@/utils/currency";
 import { transactionSchema } from "@/utils/validation";
 import type {
@@ -31,6 +40,30 @@ type Props = {
 };
 
 type FormErrors = Record<string, string>;
+const categoryIconOptions = [
+  { name: "utensils", Icon: Utensils },
+  { name: "car", Icon: Car },
+  { name: "shopping-bag", Icon: ShoppingBag },
+  { name: "receipt", Icon: Receipt },
+  { name: "heart-pulse", Icon: HeartPulse },
+  { name: "graduation-cap", Icon: GraduationCap },
+  { name: "clapperboard", Icon: Clapperboard },
+  { name: "circle-ellipsis", Icon: CircleEllipsis },
+  { name: "briefcase-business", Icon: BriefcaseBusiness },
+  { name: "store", Icon: Store },
+  { name: "chart-no-axes-combined", Icon: ChartNoAxesCombined },
+  { name: "gift", Icon: Gift }
+] as const;
+
+const categoryColorOptions = [
+  "#F59E0B", "#3B82F6", "#A855F7", "#EC4899",
+  "#EF4444", "#6366F1", "#14B8A6", "#64748B",
+  "#16A34A", "#0D9488", "#2563EB", "#D946EF",
+  "#EA580C", "#0891B2", "#7C3AED", "#475569"
+];
+
+type CategoryIconName = typeof categoryIconOptions[number]["name"];
+const defaultCategoryIds = new Set(ALL_CATEGORIES.map((category) => category.id));
 
 const paymentOptions: { label: string; value: PaymentMethod }[] = [
   { label: "UPI", value: "upi" },
@@ -60,6 +93,9 @@ export function TransactionForm({
   onDelete
 }: Props) {
   const { colors } = useTheme();
+  const storedCategories = useCategoryStore((state) => state.categories);
+  const hydrateCategories = useCategoryStore((state) => state.hydrate);
+  const addCategory = useCategoryStore((state) => state.addCategory);
 
   const accounts = useAccountStore((state) => state.accounts);
 const isAccountsHydrated = useAccountStore((state) => state.isHydrated);
@@ -86,9 +122,19 @@ const accountOptions = accounts.filter(
   const [description, setDescription] = useState(
     initialTransaction?.description ?? ""
   );
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [categoryId, setCategoryId] = useState(
     initialTransaction?.categoryId ?? "food"
   );
+  const [categoryDetail, setCategoryDetail] = useState(
+    initialTransaction?.categoryDetail ?? ""
+  );
+  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryIcon, setNewCategoryIcon] = useState<CategoryIconName>("circle-ellipsis");
+  const [newCategoryColor, setNewCategoryColor] = useState(categoryColorOptions[0]);
+  const [categorySaving, setCategorySaving] = useState(false);
+  const [categoryFormError, setCategoryFormError] = useState("");
 
 const [accountId, setAccountId] = useState(
   initialTransaction?.accountId ?? ""
@@ -118,6 +164,15 @@ const [destinationAccountId, setDestinationAccountId] = useState(
   });
 }, [hydrateAccounts]);
 
+  useEffect(() => {
+    void hydrateCategories().catch(() => {
+      setErrors((previous) => ({
+        ...previous,
+        categoryId: "Unable to load categories. Please try again."
+      }));
+    });
+  }, [hydrateCategories]);
+
 useEffect(() => {
   if (!isAccountsHydrated) return;
 
@@ -135,7 +190,43 @@ useEffect(() => {
   }
 }, [isAccountsHydrated, accounts, accountId, destinationAccountId]);
 
-  const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const categories = useMemo(
+    () => {
+      const filtered = storedCategories.filter(
+        (category) =>
+          category.type === type &&
+          !category.deletedAt &&
+          (!category.isArchived || category.id === categoryId)
+      );
+
+      return filtered.sort((a, b) => {
+        const aDefault = defaultCategoryIds.has(a.id);
+        const bDefault = defaultCategoryIds.has(b.id);
+
+        if (aDefault !== bDefault) return aDefault ? 1 : -1;
+        if (aDefault) return 0;
+
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      });
+    },
+    [storedCategories, type, categoryId]
+  );
+
+  const visibleCategories = useMemo(() => {
+    if (showAllCategories) return categories;
+
+    const visible = categories.slice(0, 9);
+    const selected = categories.find((category) => category.id === categoryId);
+
+    if (selected && !visible.some((category) => category.id === selected.id)) {
+      visible.push(selected);
+    }
+
+    return visible;
+  }, [categories, categoryId, showAllCategories]);
+
+  const isOtherCategory =
+    categoryId === "other_expense" || categoryId === "other_income";
 
   const inputStyle = [
     styles.input,
@@ -158,10 +249,57 @@ useEffect(() => {
   function handleTypeChange(value: TransactionType) {
     setType(value);
     setCategoryId(value === "income" ? "salary" : "food");
+    setCategoryDetail("");
+    setShowAllCategories(false);
     clearError("categoryId");
     clearError("destinationAccountId");
   }
 
+  function openCategoryModal() {
+    setNewCategoryName("");
+    setNewCategoryIcon("circle-ellipsis");
+    setNewCategoryColor(categoryColorOptions[0]);
+    setCategoryFormError("");
+    setCategoryModalVisible(true);
+  }
+
+  async function handleCreateCategory() {
+    const trimmedName = newCategoryName.trim();
+
+    if (!trimmedName) {
+      setCategoryFormError("Enter a category name.");
+      return;
+    }
+
+    if (trimmedName.length > 30) {
+      setCategoryFormError("Category name cannot exceed 30 characters.");
+      return;
+    }
+
+    setCategorySaving(true);
+    setCategoryFormError("");
+
+    try {
+      const created = await addCategory({
+        name: trimmedName,
+        icon: newCategoryIcon,
+        color: newCategoryColor,
+        type: type as "income" | "expense"
+      });
+
+      setCategoryId(created.id);
+      setCategoryDetail("");
+    setShowAllCategories(false);
+      setCategoryModalVisible(false);
+      clearError("categoryId");
+    } catch (error) {
+      setCategoryFormError(
+        error instanceof Error ? error.message : "Unable to create category."
+      );
+    } finally {
+      setCategorySaving(false);
+    }
+  }
   async function handleSubmit() {
     const nextErrors: FormErrors = {};
     const numericAmount = Number(amount);
@@ -204,6 +342,7 @@ useEffect(() => {
       title: title.trim(),
       description: description.trim() || undefined,
       categoryId: type === "transfer" ? undefined : categoryId,
+      categoryDetail: type !== "transfer" && isOtherCategory ? categoryDetail.trim() : undefined,
       accountId,
       destinationAccountId:
         type === "transfer" ? destinationAccountId : undefined,
@@ -254,6 +393,10 @@ useEffect(() => {
   }
 
   return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
     <ScrollView
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
@@ -328,26 +471,52 @@ useEffect(() => {
 
       {type !== "transfer" && (
         <View style={styles.field}>
-          <AppText size={13} variant="semibold">Category</AppText>
+          <View style={styles.categoryHeader}>
+            <AppText size={13} variant="semibold">Category</AppText>
+            <Pressable
+              onPress={openCategoryModal}
+              style={[styles.addCategoryButton, { borderColor: colors.primary }]}
+              accessibilityRole="button"
+              accessibilityLabel="Create category"
+            >
+              <Plus size={15} color={colors.primary} />
+              <AppText size={12} color={colors.primary} variant="semibold">Add</AppText>
+            </Pressable>
+          </View>
           <View style={styles.chipGrid}>
-            {categories.map((category) => {
+            {visibleCategories.map((category) => {
               const selected = categoryId === category.id;
+              const Icon = categoryIconOptions.find(
+                (item) => item.name === category.icon
+              )?.Icon ?? CircleEllipsis;
 
               return (
                 <Pressable
                   key={category.id}
                   onPress={() => {
                     setCategoryId(category.id);
+                    if (category.id !== "other_expense" && category.id !== "other_income") {
+                      setCategoryDetail("");
+    setShowAllCategories(false);
+                    }
                     clearError("categoryId");
                   }}
                   style={[
                     styles.chip,
                     {
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      flexBasis: "30%",
+                      justifyContent: "center",
                       backgroundColor: selected ? colors.primarySoft : colors.surface,
                       borderColor: selected ? colors.primary : colors.border
                     }
                   ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
                 >
+                  <Icon size={14} color={selected ? colors.primary : category.color} />
                   <AppText
                     size={12}
                     color={selected ? colors.primary : colors.textSecondary}
@@ -355,11 +524,45 @@ useEffect(() => {
                   >
                     {category.name}
                   </AppText>
+                  {category.isArchived && (
+                    <AppText size={10} color={colors.textMuted}>Archived</AppText>
+                  )}
                 </Pressable>
               );
             })}
           </View>
+          {categories.length > 9 && (
+            <Pressable
+              onPress={() => setShowAllCategories((value) => !value)}
+              accessibilityRole="button"
+              style={styles.moreCategoriesButton}
+            >
+              <AppText size={12} color={colors.primary} variant="semibold">
+                {showAllCategories ? "Show less" : `More (${categories.length - 9})`}
+              </AppText>
+            </Pressable>
+          )}
           <FieldError field="categoryId" />
+          {isOtherCategory && (
+            <View style={styles.field}>
+              <AppText size={13} variant="semibold">Specify category</AppText>
+              <TextInput
+                value={categoryDetail}
+                onChangeText={(value) => {
+                  setCategoryDetail(value);
+                  clearError("categoryDetail");
+                }}
+                placeholder="e.g. Personal care, Freelance..."
+                placeholderTextColor={colors.textMuted}
+                maxLength={100}
+                style={[
+                  inputStyle,
+                  errors.categoryDetail && styles.inputError
+                ]}
+              />
+              <FieldError field="categoryDetail" />
+            </View>
+          )}
         </View>
       )}
 
@@ -535,6 +738,8 @@ useEffect(() => {
           placeholder="Add a note..."
           placeholderTextColor={colors.textMuted}
           multiline
+          blurOnSubmit={false}
+          scrollEnabled
           maxLength={500}
           style={[inputStyle, styles.textArea]}
         />
@@ -566,7 +771,117 @@ useEffect(() => {
           disabled={isSubmitting}
         />
       )}
+      <Modal
+        visible={categoryModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!categorySaving) setCategoryModalVisible(false);
+        }}
+      >
+        <View style={styles.categoryModalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              if (!categorySaving) setCategoryModalVisible(false);
+            }}
+          />
+          <View style={[styles.categoryModalSheet, { backgroundColor: colors.surface }]}>
+            <View style={styles.categoryModalHeader}>
+              <AppText size={18} variant="bold">New category</AppText>
+              <Pressable
+                onPress={() => setCategoryModalVisible(false)}
+                disabled={categorySaving}
+                hitSlop={10}
+              >
+                <X size={21} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.categoryModalContent}
+            >
+              <AppText size={13} variant="semibold">Category name</AppText>
+              <TextInput
+                value={newCategoryName}
+                onChangeText={(value) => {
+                  setNewCategoryName(value);
+                  setCategoryFormError("");
+                }}
+                placeholder="Enter category name"
+                placeholderTextColor={colors.textMuted}
+                maxLength={30}
+                style={[
+                  inputStyle,
+                  styles.input,
+                  categoryFormError && styles.inputError
+                ]}
+              />
+
+              <AppText size={13} variant="semibold">Choose icon</AppText>
+              <View style={styles.categoryIconGrid}>
+                {categoryIconOptions.map(({ name, Icon }) => {
+                  const selected = newCategoryIcon === name;
+                  return (
+                    <Pressable
+                      key={name}
+                      onPress={() => setNewCategoryIcon(name)}
+                      style={[
+                        styles.categoryIconOption,
+                        { borderColor: selected ? colors.primary : colors.border },
+                        selected && { backgroundColor: colors.primarySoft }
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${name} icon`}
+                    >
+                      <Icon size={20} color={selected ? colors.primary : colors.textSecondary} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <AppText size={13} variant="semibold">Choose color</AppText>
+              <View style={styles.categoryColorGrid}>
+                {categoryColorOptions.map((color) => {
+                  const selected = newCategoryColor === color;
+                  return (
+                    <Pressable
+                      key={color}
+                      onPress={() => setNewCategoryColor(color)}
+                      style={[
+                        styles.categoryColorOption,
+                        { backgroundColor: color },
+                        selected && styles.categoryColorSelected
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select color ${color}`}
+                    >
+                      {selected && <Check size={16} color="#FFFFFF" />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {!!categoryFormError && (
+                <AppText size={12} color={colors.expense}>
+                  {categoryFormError}
+                </AppText>
+              )}
+
+              <AppButton
+                title="Create category"
+                onPress={handleCreateCategory}
+                loading={categorySaving}
+                disabled={categorySaving}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -623,6 +938,78 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingHorizontal: 13,
     paddingVertical: 10
+  },
+  moreCategoriesButton: {
+    alignSelf: "center",
+    paddingVertical: 5
+  },
+  categoryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between"
+  },
+  addCategoryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 6
+  },
+  categoryModalOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.48)"
+  },
+  categoryModalSheet: {
+    maxHeight: "88%",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: spacing.lg,
+    paddingBottom: 28
+  },
+  categoryModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 16
+  },
+  categoryModalContent: {
+    gap: 13,
+    paddingBottom: 8
+  },
+  categoryIconGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 9
+  },
+  categoryIconOption: {
+    width: 43,
+    height: 43,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  categoryColorGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    paddingVertical: 4
+  },
+  categoryColorOption: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "transparent"
+  },
+  categoryColorSelected: {
+    borderColor: "#FFFFFF",
+    transform: [{ scale: 1.12 }]
   },
   textArea: {
     minHeight: 90,

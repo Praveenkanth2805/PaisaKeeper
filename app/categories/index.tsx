@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -33,6 +32,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
 import { useTheme } from "@/hooks/useTheme";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
+import { ALL_CATEGORIES } from "@/constants/categories";
 import { useCategoryStore } from "@/store/category.store";
 import type {
   Category,
@@ -85,6 +86,9 @@ export default function CategoriesScreen() {
   const [selectedColor, setSelectedColor] = useState(colorOptions[0]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [pendingAction, setPendingAction] = useState<{ category: Category; action: "archive" | "restore" } | null>(null);
+  const [confirmationError, setConfirmationError] = useState("");
+  const defaultCategoryIds = useMemo(() => new Set(ALL_CATEGORIES.map((category) => category.id)), []);
 
   useEffect(() => {
     void hydrate().catch(() => {});
@@ -176,46 +180,31 @@ export default function CategoriesScreen() {
   }
 
   function handleArchive(category: Category) {
-    Alert.alert(
-      "Archive category?",
-      `"${category.name}" will be hidden from new transactions. Existing transaction history will remain unchanged.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Archive",
-          style: "destructive",
-          onPress: () => {
-            void archiveCategory(category.id).catch((err) => {
-              Alert.alert(
-                "Unable to archive",
-                err instanceof Error ? err.message : "Please try again."
-              );
-            });
-          }
-        }
-      ]
-    );
+    setConfirmationError("");
+    setPendingAction({ category, action: "archive" });
   }
 
   function handleRestore(category: Category) {
-    Alert.alert(
-      "Restore category?",
-      `"${category.name}" will become available for new transactions again.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Restore",
-          onPress: () => {
-            void restoreCategory(category.id).catch((err) => {
-              Alert.alert(
-                "Unable to restore",
-                err instanceof Error ? err.message : "Please try again."
-              );
-            });
-          }
-        }
-      ]
-    );
+    setConfirmationError("");
+    setPendingAction({ category, action: "restore" });
+  }
+
+  async function confirmCategoryAction() {
+    if (!pendingAction) return;
+
+    try {
+      if (pendingAction.action === "archive") {
+        await archiveCategory(pendingAction.category.id);
+      } else {
+        await restoreCategory(pendingAction.category.id);
+      }
+      setPendingAction(null);
+      setConfirmationError("");
+    } catch (err) {
+      setConfirmationError(
+        err instanceof Error ? err.message : "Please try again."
+      );
+    }
   }
 
   return (
@@ -341,7 +330,7 @@ export default function CategoriesScreen() {
                     <AppText color={colors.textSecondary} size={11}>
                       {showArchived
                         ? "Archived"
-                        : category.id.includes("-")
+                        : !defaultCategoryIds.has(category.id)
                           ? "Custom category"
                           : "Default category"}
                     </AppText>
@@ -354,8 +343,7 @@ export default function CategoriesScreen() {
                       accessibilityLabel={`Restore ${category.name}`}
                     >
                       <RotateCcw size={18} color={colors.primary} />
-                    </Pressable>
-                  ) : (
+                    </Pressable>) : !defaultCategoryIds.has(category.id) ? (
                     <>
                       <Pressable
                         onPress={() => openEditModal(category)}
@@ -374,7 +362,7 @@ export default function CategoriesScreen() {
                         <Archive size={18} color={colors.textSecondary} />
                       </Pressable>
                     </>
-                  )}
+                  ) : null}
                 </View>
               );
             })}
@@ -506,7 +494,25 @@ export default function CategoriesScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+      <ConfirmModal
+        visible={pendingAction !== null}
+        title={pendingAction?.action === "archive" ? "Archive category?" : "Restore category?"}
+        message={
+          confirmationError ||
+          (pendingAction?.action === "archive"
+            ? `"${pendingAction.category.name}" will be hidden from new transactions. Existing transaction history will remain unchanged.`
+            : `"${pendingAction?.category.name ?? ""}" will become available for new transactions again.`)
+        }
+        confirmText={pendingAction?.action === "archive" ? "Archive" : "Restore"}
+        variant={pendingAction?.action === "archive" ? "danger" : "warning"}
+        icon={pendingAction?.action === "archive" ? "trash" : "warning"}
+        onConfirm={confirmCategoryAction}
+        onCancel={() => {
+          setPendingAction(null);
+          setConfirmationError("");
+        }}
+      />
+</SafeAreaView>
   );
 }
 

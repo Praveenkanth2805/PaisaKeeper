@@ -27,6 +27,7 @@ type TransactionRow = {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
+  categoryDetail: string | null;
 };
 
 function mapTransaction(row: TransactionRow): Transaction {
@@ -66,18 +67,19 @@ export const transactionRepository = {
 
     await db.runAsync(
       `INSERT INTO transactions (
-        id, type, amount, title, description, categoryId,
+        id, type, amount, title, description, categoryId, categoryDetail,
         categoryName, categoryIcon, categoryColor,
         accountId, destinationAccountId, paymentMethod,
         transactionDate, receiptUri, isRecurring, recurringRuleId,
         createdAt, updatedAt, deletedAt, version, syncStatus
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       transaction.id,
       transaction.type,
       transaction.amount,
       transaction.title,
       transaction.description ?? null,
       transaction.categoryId ?? null,
+      transaction.categoryDetail ?? null,
       transaction.categoryName ?? null,
       transaction.categoryIcon ?? null,
       transaction.categoryColor ?? null,
@@ -102,7 +104,7 @@ export const transactionRepository = {
     await db.runAsync(
       `UPDATE transactions SET
         type = ?, amount = ?, title = ?, description = ?,
-        categoryId = ?, categoryName = ?, categoryIcon = ?, categoryColor = ?,
+        categoryId = ?, categoryDetail = ?, categoryName = ?, categoryIcon = ?, categoryColor = ?,
         accountId = ?, destinationAccountId = ?, paymentMethod = ?,
         transactionDate = ?, receiptUri = ?, isRecurring = ?,
         recurringRuleId = ?, updatedAt = ?, deletedAt = ?,
@@ -113,6 +115,7 @@ export const transactionRepository = {
       transaction.title,
       transaction.description ?? null,
       transaction.categoryId ?? null,
+      transaction.categoryDetail ?? null,
       transaction.categoryName ?? null,
       transaction.categoryIcon ?? null,
       transaction.categoryColor ?? null,

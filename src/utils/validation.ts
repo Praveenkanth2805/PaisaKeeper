@@ -13,6 +13,7 @@ export const transactionSchema = z.object({
   description: z.string().trim().max(500).optional(),
   categoryId: z.string().min(1).max(50).optional(),
   accountId: z.string().uuid(),
+  categoryDetail: z.string().trim().max(100, "Detail is too long.").optional(),
   destinationAccountId: z.string().uuid().optional(),
   paymentMethod: z.enum([
     "cash",
@@ -24,6 +25,16 @@ export const transactionSchema = z.object({
   ]),
   transactionDate: z.string().datetime()
 }).superRefine((data, ctx) => {
+    if (
+    (data.categoryId === "other_expense" || data.categoryId === "other_income") &&
+    !data.categoryDetail?.trim()
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["categoryDetail"],
+      message: "Please enter the category detail."
+    });
+  }
   if (data.type === "transfer") {
     if (!data.destinationAccountId) {
       ctx.addIssue({

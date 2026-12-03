@@ -135,6 +135,11 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       title: validated.title,
       description: validated.description ?? null,
       categoryId: validated.categoryId ?? null,
+      categoryDetail:
+        validated.type !== "transfer" &&
+        (validated.categoryId === "other_expense" || validated.categoryId === "other_income")
+          ? validated.categoryDetail?.trim() || null
+          : null,
       ...categorySnapshot,
       accountId: validated.accountId,
       destinationAccountId: validated.destinationAccountId ?? null,
@@ -189,6 +194,12 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
           : input.categoryId !== undefined
             ? input.categoryId
             : existing.categoryId ?? undefined,
+      categoryDetail:
+        nextType === "transfer"
+          ? undefined
+          : input.categoryDetail !== undefined
+            ? input.categoryDetail
+            : existing.categoryDetail ?? undefined,
       accountId: input.accountId ?? existing.accountId,
       destinationAccountId:
         nextType === 'transfer'
@@ -234,6 +245,11 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       ...validated,
       description: validated.description ?? null,
       categoryId: validated.categoryId ?? null,
+      categoryDetail:
+        validated.type !== "transfer" &&
+        (validated.categoryId === "other_expense" || validated.categoryId === "other_income")
+          ? validated.categoryDetail?.trim() || null
+          : null,
       ...categorySnapshot,
       destinationAccountId: validated.destinationAccountId ?? null,
       updatedAt: new Date().toISOString(),

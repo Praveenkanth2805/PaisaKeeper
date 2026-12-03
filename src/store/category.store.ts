@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { ALL_CATEGORIES } from "@/constants/categories";
 import type {
   Category,
   CreateCategoryInput,
@@ -20,6 +21,7 @@ interface CategoryState {
   clearError: () => void;
 }
 
+const DEFAULT_CATEGORY_IDS = new Set(ALL_CATEGORIES.map((category) => category.id));
 let hydrationPromise: Promise<void> | null = null;
 
 function createId(): string {
@@ -143,6 +145,13 @@ export const useCategoryStore = create<CategoryState>((set, get) => ({
 
     if (!existing) throw new Error("Category not found.");
 
+    if (DEFAULT_CATEGORY_IDS.has(id)) {
+
+      throw new Error("Default categories cannot be edited.");
+
+    }
+
+    
     const name = updates.name !== undefined
       ? validateCategoryName(updates.name)
       : existing.name;
@@ -180,6 +189,12 @@ export const useCategoryStore = create<CategoryState>((set, get) => ({
     );
 
     if (!existing) throw new Error("Category not found.");
+
+    if (DEFAULT_CATEGORY_IDS.has(id)) {
+
+      throw new Error("Default categories cannot be archived.");
+
+    }
     if (existing.isArchived) throw new Error("Category is already archived.");
 
     const now = new Date().toISOString();
