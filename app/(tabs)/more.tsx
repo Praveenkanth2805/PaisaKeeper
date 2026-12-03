@@ -1,4 +1,4 @@
-﻿
+
 import React from "react";
 import {
   View,
@@ -71,6 +71,8 @@ function MenuItem({
     </Pressable>
   );
 }
+
+import { APP_CONFIG } from "@/constants/app";
 
 export default function MoreScreen() {
   const { colors } = useTheme();
@@ -230,7 +232,7 @@ export default function MoreScreen() {
             Your Money. Your Control.
           </AppText>
           <AppText size={10} color={colors.textMuted}>
-            Version 1.0.0
+            Version {APP_CONFIG.version}
           </AppText>
         </View>
       </ScrollView>

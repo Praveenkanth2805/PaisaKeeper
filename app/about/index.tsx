@@ -12,6 +12,8 @@ import { AppCard } from "@/components/common/AppCard";
 import { useTheme } from "@/hooks/useTheme";
 import { AppHeader } from "@/components/common/AppHeader";
 
+import { APP_CONFIG } from "@/constants/app";
+
 export default function AboutScreen() {
   const { colors } = useTheme();
 
@@ -37,7 +39,7 @@ export default function AboutScreen() {
           </AppText>
           <View style={[styles.version, { backgroundColor: colors.surfaceSecondary }]}>
             <AppText size={11} color={colors.textSecondary} variant="medium">
-              Version 1.0.0
+              Version {APP_CONFIG.version}
             </AppText>
           </View>
         </View>
@@ -93,7 +95,7 @@ export default function AboutScreen() {
             Copyright © 2026 Praveenkanth G. All rights reserved.
           </AppText>
           <AppText size={10} color={colors.textMuted}>
-            PaisaKeeper · Version 1.0.0
+            PaisaKeeper · Version {APP_CONFIG.version}
           </AppText>
         </View>
       </ScrollView>
