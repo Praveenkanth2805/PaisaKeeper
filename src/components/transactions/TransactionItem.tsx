@@ -1,15 +1,7 @@
-import { View, StyleSheet } from "react-native";
+﻿import { Pressable, StyleSheet, View } from "react-native";
 import {
-  Utensils,
-  ShoppingBag,
-  Car,
-  Receipt,
-  BriefcaseBusiness,
-  Gift,
-  CircleEllipsis,
-  GraduationCap,
-  HeartPulse,
-  Clapperboard
+  Utensils, ShoppingBag, Car, Receipt, BriefcaseBusiness, Gift,
+  CircleEllipsis, GraduationCap, HeartPulse, Clapperboard, MoreHorizontal
 } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { useTheme } from "@/hooks/useTheme";
@@ -32,58 +24,61 @@ const iconMap: Record<string, React.ComponentType<any>> = {
 
 type Props = {
   transaction: Transaction;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  onMore?: () => void;
 };
 
-export function TransactionItem({ transaction }: Props) {
+export function TransactionItem({ transaction, onPress, onLongPress, onMore }: Props) {
   const { colors } = useTheme();
-
-  const iconName = transaction.categoryIcon ?? "circle-ellipsis";
-  const Icon = iconMap[iconName] ?? CircleEllipsis;
-  const categoryName = transaction.categoryName;
-  const categoryColor = transaction.categoryColor;
-  const categoryDetail = transaction.categoryDetail;
+  const Icon = iconMap[transaction.categoryIcon ?? "circle-ellipsis"] ?? CircleEllipsis;
   const isIncome = transaction.type === "income";
   const isTransfer = transaction.type === "transfer";
-
-  const amountColor = isIncome
-    ? colors.income
-    : isTransfer
-      ? colors.primary
-      : colors.expense;
-
+  const amountColor = isIncome ? colors.income : isTransfer ? colors.primary : colors.expense;
   const amountPrefix = isIncome ? "+" : isTransfer ? "" : "−";
 
   return (
-    <View style={styles.container}>
-      <View
-        style={[
-          styles.icon,
-          {
-            backgroundColor: categoryColor
-              ? `${categoryColor}18`
-              : colors.surfaceSecondary
-          }
-        ]}
-      >
-        <Icon
-          size={19}
-          color={categoryColor ?? colors.textSecondary}
-        />
+    <Pressable
+      disabled={!onPress && !onLongPress}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityRole={onPress ? "button" : undefined}
+      style={styles.container}
+    >
+      <View style={[styles.icon, {
+        backgroundColor: transaction.categoryColor
+          ? `${transaction.categoryColor}18`
+          : colors.surfaceSecondary
+      }]}>
+        <Icon size={19} color={transaction.categoryColor ?? colors.textSecondary} />
       </View>
-
       <View style={styles.details}>
-        <AppText size={13} variant="semibold" numberOfLines={1}>
-          {transaction.title}
-        </AppText>
+        <AppText size={13} variant="semibold" numberOfLines={1}>{transaction.title}</AppText>
         <AppText size={11} color={colors.textSecondary}>
-          {isTransfer ? "Transfer" : categoryName ?? "Uncategorized"}{categoryDetail ? ` · ${categoryDetail}` : ""} · {formatRelativeDate(transaction.transactionDate)}
+          {isTransfer ? "Transfer" : transaction.categoryName ?? "Uncategorized"}
+          {transaction.categoryDetail ? ` · ${transaction.categoryDetail}` : ""}
+          {" · "}{formatRelativeDate(transaction.transactionDate)}
         </AppText>
       </View>
-
       <AppText size={13} variant="semibold" color={amountColor}>
         {amountPrefix}{formatCurrency(transaction.amount)}
       </AppText>
-    </View>
+      {onMore && (
+        <Pressable
+          onPress={(event) => {
+            event.stopPropagation();
+            onMore();
+          }}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`More actions for ${transaction.title}`}
+          style={styles.moreButton}
+        >
+          <MoreHorizontal size={19} color={colors.textSecondary} />
+        </Pressable>
+      )}
+    </Pressable>
   );
 }
 
@@ -104,5 +99,11 @@ const styles = StyleSheet.create({
   details: {
     flex: 1,
     gap: 5
+  },
+  moreButton: {
+    width: 30,
+    height: 38,
+    alignItems: "center",
+    justifyContent: "center"
   }
 });

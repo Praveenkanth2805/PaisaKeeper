@@ -1,6 +1,6 @@
-
 import { useMemo, useState } from "react";
 import {
+  Alert,
   View,
   TextInput,
   ScrollView,
@@ -12,9 +12,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Plus, Search, ArrowDownLeft, ArrowUpRight, ArrowLeftRight } from "lucide-react-native";
 import { AppHeader } from "@/components/common/AppHeader";
 import { AppText } from "@/components/common/AppText";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
 import { TransactionItem } from "@/components/transactions/TransactionItem";
+import { TransactionActionSheet } from "@/components/transactions/TransactionActionSheet";
 import { useTransactions } from "@/features/transactions/hooks/useTransactions";
 import type { TransactionFilter } from "@/features/transactions/transaction.types";
+import type { Transaction } from "@/types/transaction.types";
+import { useTransactionStore } from "@/store/transaction.store";
 import { useTheme } from "@/hooks/useTheme";
 
 const filters: {
@@ -28,11 +32,15 @@ const filters: {
   { label: "Transfer", value: "transfer", icon: ArrowLeftRight }
 ];
 
-export default function ActivityScreen() {
+export default function TransactionsScreen() {
   const { colors } = useTheme();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<TransactionFilter>("all");
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
+  const deleteTransaction = useTransactionStore((state) => state.deleteTransaction);
   const { transactions, allTransactions } = useTransactions(search, filter);
 
   const counts = useMemo(() => ({
@@ -41,6 +49,42 @@ export default function ActivityScreen() {
     expense: allTransactions.filter((item) => item.type === "expense").length,
     transfer: allTransactions.filter((item) => item.type === "transfer").length
   }), [allTransactions]);
+
+  async function handleDelete() {
+    if (!selectedTransaction) return;
+
+    try {
+      setDeleting(true);
+      await deleteTransaction(selectedTransaction.id);
+      setShowDeleteConfirm(false);
+      setSelectedTransaction(null);
+    } catch (error) {
+      Alert.alert(
+        "Delete failed",
+        error instanceof Error ? error.message : "Unable to delete transaction."
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function openDetails(transaction: Transaction) {
+    router.push({
+      pathname: "/transactions/[id]",
+      params: { id: transaction.id }
+    });
+  }
+
+  function openEdit() {
+    if (!selectedTransaction) return;
+
+    const id = selectedTransaction.id;
+    setSelectedTransaction(null);
+    router.push({
+      pathname: "/transactions/edit/[id]",
+      params: { id }
+    });
+  }
 
   return (
     <SafeAreaView
@@ -175,66 +219,83 @@ export default function ActivityScreen() {
             { backgroundColor: colors.surface, borderColor: colors.border }
           ]}>
             {transactions.map((transaction, index) => (
-              <Pressable
-                key={transaction.id}
-                accessibilityRole="button"
-                onPress={() => router.push({
-                  pathname: "/transactions/[id]",
-                  params: { id: transaction.id }
-                })}
-                style={styles.transactionRow}
-              >
-                <TransactionItem transaction={transaction} />
+              <View key={transaction.id} style={styles.transactionRow}>
+                <TransactionItem
+                  transaction={transaction}
+                  onPress={() => openDetails(transaction)}
+                  onLongPress={() => setSelectedTransaction(transaction)}
+                  onMore={() => setSelectedTransaction(transaction)}
+                />
                 {index < transactions.length - 1 && (
                   <View style={[
                     styles.divider,
                     { backgroundColor: colors.border }
                   ]} />
                 )}
-              </Pressable>
+              </View>
             ))}
           </View>
         )}
       </ScrollView>
 
       <View style={[styles.bottomAction, { backgroundColor: colors.background }]}>
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel="Add transaction"
-    onPress={() => router.push("/transactions/add")}
-    style={[styles.addTransactionButton, { backgroundColor: colors.primary }]}
-  >
-    <Plus color="#FFFFFF" size={20} />
-    <AppText color="#FFFFFF" variant="semibold" size={14}>
-      Add Transaction
-    </AppText>
-  </Pressable>
-</View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add transaction"
+          onPress={() => router.push("/transactions/add")}
+          style={[styles.addTransactionButton, { backgroundColor: colors.primary }]}
+        >
+          <Plus color="#FFFFFF" size={20} />
+          <AppText color="#FFFFFF" variant="semibold" size={14}>
+            Add Transaction
+          </AppText>
+        </Pressable>
+      </View>
+
+      <TransactionActionSheet
+        visible={!!selectedTransaction && !showDeleteConfirm}
+        onClose={() => setSelectedTransaction(null)}
+        onEdit={openEdit}
+        onDelete={() => setShowDeleteConfirm(true)}
+      />
+
+      <ConfirmModal
+        visible={showDeleteConfirm}
+        title="Delete transaction?"
+        message="This transaction will be removed from your transaction history. Your account balance will be recalculated."
+        confirmText="Delete"
+        loading={deleting}
+        variant="danger"
+        icon="trash"
+        onConfirm={handleDelete}
+        onCancel={() => {
+          setShowDeleteConfirm(false);
+          setSelectedTransaction(null);
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1
-  },
+  safeArea: { flex: 1 },
   header: {
     paddingHorizontal: 20,
     paddingTop: 12
   },
-bottomAction: {
-  paddingHorizontal: 20,
-  paddingTop: 10,
-  paddingBottom: 12
-},
-addTransactionButton: {
-  height: 54,
-  borderRadius: 16,
-  flexDirection: "row",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 10
-},
+  bottomAction: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 12
+  },
+  addTransactionButton: {
+    height: 54,
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10
+  },
   searchContainer: {
     paddingHorizontal: 20,
     marginTop: 14
@@ -301,9 +362,7 @@ addTransactionButton: {
     paddingHorizontal: 13,
     overflow: "hidden"
   },
-  transactionRow: {
-    paddingVertical: 1
-  },
+  transactionRow: { paddingVertical: 1 },
   divider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 54

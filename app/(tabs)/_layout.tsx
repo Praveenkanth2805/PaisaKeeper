@@ -1,4 +1,4 @@
-
+﻿
 import { Tabs } from "expo-router";
 import { Home, Activity, ChartNoAxesCombined, Ellipsis } from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
@@ -32,7 +32,7 @@ export default function TabLayout() {
         title: "Home",
         tabBarIcon: ({ color, size }) => <Home color={color} size={size} />
       }} />
-      <Tabs.Screen name="activity" options={{
+      <Tabs.Screen name="transactions" options={{
         title: "Transactions",
         tabBarIcon: ({ color, size }) => <Activity color={color} size={size} />
       }} />
@@ -47,3 +47,4 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+

@@ -36,7 +36,7 @@ type Props = {
   initialTransaction?: Transaction;
   onSubmit: (input: CreateTransactionInput) => void | Promise<void>;
   submitLabel?: string;
-  onDelete?: () => void;
+  onCancel?: () => void;
 };
 
 type FormErrors = Record<string, string>;
@@ -90,7 +90,7 @@ export function TransactionForm({
   initialTransaction,
   onSubmit,
   submitLabel = "Save transaction",
-  onDelete
+  onCancel
 }: Props) {
   const { colors } = useTheme();
   const storedCategories = useCategoryStore((state) => state.categories);
@@ -746,19 +746,19 @@ useEffect(() => {
       </View>
 
       <FieldError field="submit" />
-      {onDelete ? (
+      {onCancel ? (
         <View style={styles.actionRow}>
           <AppButton
-            title={submitLabel}
-            onPress={handleSubmit}
-            loading={isSubmitting}
+            title="Cancel"
+            variant="outline"
+            onPress={onCancel}
             disabled={isSubmitting}
             style={styles.actionButton}
           />
           <AppButton
-            title="Delete"
-            variant="danger"
-            onPress={onDelete}
+            title={submitLabel}
+            onPress={handleSubmit}
+            loading={isSubmitting}
             disabled={isSubmitting}
             style={styles.actionButton}
           />
