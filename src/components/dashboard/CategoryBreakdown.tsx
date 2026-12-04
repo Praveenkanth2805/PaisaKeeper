@@ -8,16 +8,17 @@ import { radius, spacing } from "@/theme";
 
 type Props = {
   categories: CategoryData[];
+  monthLabel: string;
 };
 
-export function CategoryBreakdown({ categories }: Props) {
+export function CategoryBreakdown({ categories, monthLabel }: Props) {
   const { colors } = useTheme();
 
   return (
     <AppCard>
       <View style={styles.header}>
         <AppText size={16} variant="semibold">Spending by category</AppText>
-        <AppText size={11} color={colors.textSecondary}>This month</AppText>
+        <AppText size={11} color={colors.textSecondary}>{monthLabel}</AppText>
       </View>
 
       <View style={styles.list}>

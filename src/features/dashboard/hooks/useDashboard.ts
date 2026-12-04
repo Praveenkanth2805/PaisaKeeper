@@ -18,7 +18,7 @@ function getPercentageChange(current: number, previous: number) {
   return ((current - previous) / previous) * 100;
 }
 
-export function useDashboard() {
+export function useDashboard(selectedMonth: Date = new Date()) {
   const accounts = useAccountStore((state) => state.accounts);
   const transactions = useTransactionStore((state) => state.transactions);
 
@@ -32,9 +32,11 @@ export function useDashboard() {
     );
 
     const now = new Date();
-    const currentMonth = getMonthKey(now);
-    const previousDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const selectedDate = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth(), 1);
+    const currentMonth = getMonthKey(selectedDate);
+    const previousDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() - 1, 1);
     const previousMonth = getMonthKey(previousDate);
+    const selectedMonthLabel = selectedDate.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
     const currentTransactions = activeTransactions.filter(
       (transaction) =>
@@ -130,8 +132,8 @@ export function useDashboard() {
         id: "monthly-savings",
         title: monthlySavings >= 0 ? "Savings summary" : "Spending alert",
         description: monthlySavings >= 0
-          ? `You have saved ${savingsRate.toFixed(1)}% of your income this month.`
-          : `Your expenses exceed your income by ₹${(Math.abs(monthlySavings) / 100).toFixed(2)}.`,
+          ? `You have saved ${savingsRate.toFixed(1)}% of your income in ${selectedMonthLabel}.`
+          : `Your expenses exceeded your income in ${selectedMonthLabel} by ₹${(Math.abs(monthlySavings) / 100).toFixed(2)}.`,
         type: monthlySavings >= 0 ? "success" : "warning"
       });
     }
@@ -158,5 +160,5 @@ export function useDashboard() {
       insights,
       recentTransactions
     };
-  }, [accounts, transactions]);
+  }, [accounts, transactions, selectedMonth]);
 }

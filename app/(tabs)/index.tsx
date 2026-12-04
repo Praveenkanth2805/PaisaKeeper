@@ -8,13 +8,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  Bell,
-  Plus,
-  Wallet,
-  ArrowDownLeft,
-  ArrowUpRight
-} from "lucide-react-native";
+import { Bell, Plus, Wallet, ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { IconButton } from "@/components/common/IconButton";
 import { BalanceCard } from "@/components/dashboard/BalanceCard";
@@ -30,7 +24,14 @@ import { spacing } from "@/theme";
 
 export default function DashboardScreen() {
   const { colors } = useTheme();
-  const dashboard = useDashboard();
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const dashboard = useDashboard(selectedMonth);
+  const currentMonth = new Date();
+  const isCurrentMonth = selectedMonth.getFullYear() === currentMonth.getFullYear() && selectedMonth.getMonth() === currentMonth.getMonth();
+  const monthLabel = selectedMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -112,14 +113,32 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <AppText size={17} variant="bold">This month</AppText>
-            <AppText size={12} color={colors.textSecondary}>
-              {new Date().toLocaleDateString("en-IN", {
-                month: "long",
-                year: "numeric"
-              })}
-            </AppText>
+                    <View style={styles.sectionHeader}>
+            <AppText size={17} variant="bold">Monthly overview</AppText>
+            <View style={styles.monthSelector}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous month"
+                onPress={() => setSelectedMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                hitSlop={8}
+                style={styles.monthArrowButton}
+              >
+                <ChevronLeft size={19} color={colors.text} />
+              </Pressable>
+              <AppText size={12} color={colors.textSecondary}>
+                {monthLabel}
+              </AppText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next month"
+                disabled={isCurrentMonth}
+                onPress={() => setSelectedMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                hitSlop={8}
+                style={[styles.monthArrowButton, isCurrentMonth && styles.monthArrowDisabled]}
+              >
+                <ChevronRight size={19} color={isCurrentMonth ? colors.textMuted : colors.text} />
+              </Pressable>
+            </View>
           </View>
           <View style={styles.summaryGrid}>
             <SummaryCard
@@ -150,7 +169,7 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.section}>
-          <CategoryBreakdown categories={dashboard.categories} />
+          <CategoryBreakdown categories={dashboard.categories} monthLabel={monthLabel} />
         </View>
         
         {dashboard.budgets.length > 0 && (
@@ -248,6 +267,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 12
+  },
+  monthSelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5
+  },
+  monthArrowButton: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  monthArrowDisabled: {
+    opacity: 0.35
   },
   summaryGrid: {
     flexDirection: "row",
