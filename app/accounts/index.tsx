@@ -17,7 +17,7 @@ import {
 import { useAccountStore } from "@/store/account.store";
 import type { Account } from "@/types/account.types";
 import { ConfirmModal } from "@/components/common/ConfirmModal";
-import { MoreVertical, X } from "lucide-react-native"; 
+import { MoreVertical, X, RotateCcw, Trash2 } from "lucide-react-native"; 
 
 const ACCOUNT_TYPES: { label: string; value: Account["type"]; color: string; icon: string }[] = [
   { label: "Cash", value: "cash", color: "#16A34A", icon: "wallet" },
@@ -335,6 +335,7 @@ const handleRestore = async (account: Account) => {
             style={styles.restoreButton}
             onPress={() => handleRestore(account)}
           >
+            <RotateCcw size={13} color="#2456C5" />
             <Text style={styles.restoreButtonText}>Restore</Text>
           </Pressable>
 
@@ -342,6 +343,7 @@ const handleRestore = async (account: Account) => {
             style={styles.deleteButton}
             onPress={() => confirmDelete(account)}
           >
+            <Trash2 size={13} color="#DC2626" />
             <Text style={styles.deleteButtonText}>Delete</Text>
           </Pressable>
         </View>
@@ -616,13 +618,17 @@ const styles = StyleSheet.create({
   marginBottom: 20,
 },
 archivedActions: {
-  alignItems: "flex-end",
+  flexDirection: "row",
+  alignItems: "center",
   gap: 8,
 },
 restoreButton: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 6,
   backgroundColor: "#E7EEFF",
   paddingHorizontal: 12,
-  paddingVertical: 7,
+  paddingVertical: 8,
   borderRadius: 9,
 },
 restoreButtonText: {
@@ -631,8 +637,13 @@ restoreButtonText: {
   fontWeight: "700",
 },
 deleteButton: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 6,
+  backgroundColor: "#FEE2E2",
   paddingHorizontal: 12,
-  paddingVertical: 5,
+  paddingVertical: 8,
+  borderRadius: 9,
 },
 deleteButtonText: {
   color: "#DC2626",
