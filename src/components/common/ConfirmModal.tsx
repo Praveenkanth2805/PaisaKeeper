@@ -19,6 +19,8 @@ type ConfirmModalProps = {
   message: string;
   confirmText?: string;
   cancelText?: string;
+  showCancel?: boolean;
+  confirmButtonVariant?: "primary" | "secondary" | "outline" | "danger";
   variant?: "danger" | "warning";
   icon?: "trash" | "warning";
   loading?: boolean;
@@ -32,6 +34,8 @@ export function ConfirmModal({
   message,
   confirmText = "Delete",
   cancelText = "Cancel",
+  showCancel = true,
+  confirmButtonVariant = "danger",
   variant = "danger",
   icon = "trash",
   loading = false,
@@ -130,24 +134,26 @@ export function ConfirmModal({
           </AppText>
 
           <View style={styles.actions}>
-            <View style={styles.actionButton}>
-              <AppButton
-                title={cancelText}
-                variant="outline"
-                disabled={isLoading}
-                onPress={onCancel}
-              />
-            </View>
-            <View style={styles.actionButton}>
-              <AppButton
-                title={confirmText}
-                variant="danger"
-                loading={isLoading}
-                disabled={isLoading}
-                onPress={handleConfirm}
-              />
-            </View>
-          </View>
+  {showCancel ? (
+    <View style={styles.actionButton}>
+      <AppButton
+        title={cancelText}
+        variant="outline"
+        disabled={isLoading}
+        onPress={onCancel}
+      />
+    </View>
+  ) : null}
+  <View style={showCancel ? styles.actionButton : styles.singleActionButton}>
+    <AppButton
+      title={confirmText}
+      variant={confirmButtonVariant}
+      loading={isLoading}
+      disabled={isLoading}
+      onPress={handleConfirm}
+    />
+  </View>
+</View>
         </Animated.View>
       </View>
     </Modal>
@@ -194,5 +200,8 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1
+  },
+  singleActionButton: {
+    width: "100%"
   }
 });

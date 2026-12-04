@@ -58,6 +58,7 @@ const deleteAccount = useAccountStore((state) => state.deleteAccount);
 const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
 const [confirmAction, setConfirmAction] = useState<"archive" | "delete" | null>(null);
 const [processing, setProcessing] = useState(false);
+  const [blockedArchiveName, setBlockedArchiveName] = useState<string | null>(null);
 
   useEffect(() => {
     hydrate().catch((error) => {
@@ -184,10 +185,7 @@ setNameError("");
 
 const confirmArchive = (account: Account) => {
   if (account.currentBalance !== 0) {
-    Alert.alert(
-      "Cannot archive account",
-      "Transfer the remaining balance first. Only zero-balance accounts can be archived."
-    );
+    setBlockedArchiveName(account.name);
     return;
   }
   setSelectedAccount(account);
@@ -504,6 +502,19 @@ const handleRestore = async (account: Account) => {
   loading={processing}
   onConfirm={handleConfirmAction}
   onCancel={closeConfirmation}
+/>
+
+<ConfirmModal
+  visible={blockedArchiveName !== null}
+  title="Cannot archive account"
+  message="Transfer the remaining balance first. Only zero-balance accounts can be archived."
+  confirmText="Got it"
+  showCancel={false}
+  confirmButtonVariant="primary"
+  variant="warning"
+  icon="warning"
+  onConfirm={() => setBlockedArchiveName(null)}
+  onCancel={() => setBlockedArchiveName(null)}
 />
 
 <Modal
