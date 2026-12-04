@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+﻿import React, { useCallback, useState } from "react";
 import {
   View,
   ScrollView,
@@ -199,7 +199,7 @@ export default function DashboardScreen() {
 
         <View style={styles.footer}>
           <AppText color={colors.textMuted} size={11}>
-            PaisaKeeper Â· Your Money. Your Control.
+            PaisaKeeper · Your Money. Your Control.
           </AppText>
         </View>
       </ScrollView>
