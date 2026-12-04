@@ -95,5 +95,14 @@ export const categoryRepository = {
       updatedAt,
       id
     );
+  },
+
+  async deleteArchived(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync(
+      `DELETE FROM categories
+       WHERE id = ? AND isArchived = 1 AND deletedAt IS NULL`,
+      id
+    );
   }
 };

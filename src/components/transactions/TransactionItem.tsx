@@ -14,7 +14,6 @@ import {
 import { AppText } from "@/components/common/AppText";
 import { useTheme } from "@/hooks/useTheme";
 import type { Transaction } from "@/types/transaction.types";
-import { ALL_CATEGORIES } from "@/constants/categories";
 import { formatCurrency } from "@/utils/currency";
 import { formatRelativeDate } from "@/utils/date";
 
@@ -38,12 +37,11 @@ type Props = {
 export function TransactionItem({ transaction }: Props) {
   const { colors } = useTheme();
 
-  const category = ALL_CATEGORIES.find(
-    (item) => item.id === transaction.categoryId
-  );
-
-  const iconName = category?.icon ?? "circle-ellipsis";
+  const iconName = transaction.categoryIcon ?? "circle-ellipsis";
   const Icon = iconMap[iconName] ?? CircleEllipsis;
+  const categoryName = transaction.categoryName;
+  const categoryColor = transaction.categoryColor;
+  const categoryDetail = transaction.categoryDetail;
   const isIncome = transaction.type === "income";
   const isTransfer = transaction.type === "transfer";
 
@@ -61,15 +59,15 @@ export function TransactionItem({ transaction }: Props) {
         style={[
           styles.icon,
           {
-            backgroundColor: category
-              ? `${category.color}18`
+            backgroundColor: categoryColor
+              ? `${categoryColor}18`
               : colors.surfaceSecondary
           }
         ]}
       >
         <Icon
           size={19}
-          color={category?.color ?? colors.textSecondary}
+          color={categoryColor ?? colors.textSecondary}
         />
       </View>
 
@@ -78,7 +76,7 @@ export function TransactionItem({ transaction }: Props) {
           {transaction.title}
         </AppText>
         <AppText size={11} color={colors.textSecondary}>
-          {category?.name ?? (isTransfer ? "Transfer" : "Uncategorized")} · {formatRelativeDate(transaction.transactionDate)}
+          {isTransfer ? "Transfer" : categoryName ?? "Uncategorized"}{categoryDetail ? ` · ${categoryDetail}` : ""} · {formatRelativeDate(transaction.transactionDate)}
         </AppText>
       </View>
 

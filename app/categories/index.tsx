@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
   Modal,
@@ -22,7 +23,6 @@ import {
   Pencil,
   Plus,
   Receipt,
-  RotateCcw,
   ShoppingBag,
   Store,
   Utensils,
@@ -65,6 +65,7 @@ const colorOptions = [
 type IconName = typeof iconOptions[number]["name"];
 
 export default function CategoriesScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const categories = useCategoryStore((state) => state.categories);
@@ -74,11 +75,9 @@ export default function CategoriesScreen() {
   const addCategory = useCategoryStore((state) => state.addCategory);
   const updateCategory = useCategoryStore((state) => state.updateCategory);
   const archiveCategory = useCategoryStore((state) => state.archiveCategory);
-  const restoreCategory = useCategoryStore((state) => state.restoreCategory);
   const clearError = useCategoryStore((state) => state.clearError);
 
   const [type, setType] = useState<CategoryType>("expense");
-  const [showArchived, setShowArchived] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [name, setName] = useState("");
@@ -86,7 +85,7 @@ export default function CategoriesScreen() {
   const [selectedColor, setSelectedColor] = useState(colorOptions[0]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [pendingAction, setPendingAction] = useState<{ category: Category; action: "archive" | "restore" } | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ category: Category; action: "archive" } | null>(null);
   const [confirmationError, setConfirmationError] = useState("");
   const defaultCategoryIds = useMemo(() => new Set(ALL_CATEGORIES.map((category) => category.id)), []);
 
@@ -99,10 +98,10 @@ export default function CategoriesScreen() {
       categories.filter(
         (category) =>
           category.type === type &&
-          category.isArchived === showArchived &&
+          !category.isArchived &&
           !category.deletedAt
       ),
-    [categories, type, showArchived]
+    [categories, type]
   );
 
   function openAddModal() {
@@ -184,20 +183,12 @@ export default function CategoriesScreen() {
     setPendingAction({ category, action: "archive" });
   }
 
-  function handleRestore(category: Category) {
-    setConfirmationError("");
-    setPendingAction({ category, action: "restore" });
-  }
 
   async function confirmCategoryAction() {
     if (!pendingAction) return;
 
     try {
-      if (pendingAction.action === "archive") {
-        await archiveCategory(pendingAction.category.id);
-      } else {
-        await restoreCategory(pendingAction.category.id);
-      }
+      await archiveCategory(pendingAction.category.id);
       setPendingAction(null);
       setConfirmationError("");
     } catch (err) {
@@ -256,18 +247,19 @@ export default function CategoriesScreen() {
         <View style={styles.listHeader}>
           <View style={styles.listHeading}>
             <AppText size={17} variant="bold">
-              {showArchived ? "Archived categories" : "Your categories"}
+              Your categories
             </AppText>
             <AppText size={12} color={colors.textSecondary}>
               {visibleCategories.length} categories
             </AppText>
           </View>
           <Pressable
-            onPress={() => setShowArchived((value) => !value)}
+            onPress={() => router.push("/categories/archived")}
             style={styles.archiveToggle}
+            accessibilityRole="button"
           >
             <AppText color={colors.primary} size={12} variant="semibold">
-              {showArchived ? "View active" : "View archived"}
+              Archived Categories
             </AppText>
           </Pressable>
         </View>
@@ -291,12 +283,10 @@ export default function CategoriesScreen() {
         ) : visibleCategories.length === 0 ? (
           <View style={styles.emptyState}>
             <AppText variant="semibold">
-              {showArchived ? "No archived categories" : "No categories yet"}
+              No categories yet
             </AppText>
             <AppText color={colors.textSecondary} size={12}>
-              {showArchived
-                ? "Archived categories will appear here."
-                : "Add a category to organize your transactions."}
+              Add a category to organize your transactions.
             </AppText>
           </View>
         ) : (
@@ -328,22 +318,12 @@ export default function CategoriesScreen() {
                       {category.name}
                     </AppText>
                     <AppText color={colors.textSecondary} size={11}>
-                      {showArchived
-                        ? "Archived"
-                        : !defaultCategoryIds.has(category.id)
-                          ? "Custom category"
-                          : "Default category"}
+                      {!defaultCategoryIds.has(category.id)
+                        ? "Custom category"
+                        : "Default category"}
                     </AppText>
                   </View>
-                  {showArchived ? (
-                    <Pressable
-                      onPress={() => handleRestore(category)}
-                      style={styles.actionButton}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Restore ${category.name}`}
-                    >
-                      <RotateCcw size={18} color={colors.primary} />
-                    </Pressable>) : !defaultCategoryIds.has(category.id) ? (
+                  {!defaultCategoryIds.has(category.id) ? (
                     <>
                       <Pressable
                         onPress={() => openEditModal(category)}
@@ -369,14 +349,12 @@ export default function CategoriesScreen() {
           </View>
         )}
 
-        {!showArchived && (
-          <Pressable style={styles.addButton} onPress={openAddModal}>
-            <Plus size={19} color="#FFFFFF" />
-            <AppText color="#FFFFFF" variant="semibold" size={14}>
-              Add Category
-            </AppText>
-          </Pressable>
-        )}
+        <Pressable style={styles.addButton} onPress={openAddModal}>
+          <Plus size={19} color="#FFFFFF" />
+          <AppText color="#FFFFFF" variant="semibold" size={14}>
+            Add Category
+          </AppText>
+        </Pressable>
 
         <AppText color={colors.textSecondary} size={11} style={styles.footerNote}>
           Archived categories stay linked to your existing transaction history.
@@ -496,16 +474,14 @@ export default function CategoriesScreen() {
       </Modal>
       <ConfirmModal
         visible={pendingAction !== null}
-        title={pendingAction?.action === "archive" ? "Archive category?" : "Restore category?"}
+        title="Archive category?"
         message={
           confirmationError ||
-          (pendingAction?.action === "archive"
-            ? `"${pendingAction.category.name}" will be hidden from new transactions. Existing transaction history will remain unchanged.`
-            : `"${pendingAction?.category.name ?? ""}" will become available for new transactions again.`)
+          `"${pendingAction?.category.name ?? ""}" will be hidden from new transactions. Existing transaction history will remain unchanged.`
         }
-        confirmText={pendingAction?.action === "archive" ? "Archive" : "Restore"}
-        variant={pendingAction?.action === "archive" ? "danger" : "warning"}
-        icon={pendingAction?.action === "archive" ? "trash" : "warning"}
+        confirmText="Archive"
+        variant="danger"
+        icon="trash"
         onConfirm={confirmCategoryAction}
         onCancel={() => {
           setPendingAction(null);

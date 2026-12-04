@@ -18,6 +18,7 @@ interface CategoryState {
   updateCategory: (id: string, updates: UpdateCategoryInput) => Promise<void>;
   archiveCategory: (id: string) => Promise<void>;
   restoreCategory: (id: string) => Promise<void>;
+  deleteArchivedCategory: (id: string) => Promise<void>;
   clearError: () => void;
 }
 
@@ -243,6 +244,29 @@ export const useCategoryStore = create<CategoryState>((set, get) => ({
             }
           : category
       ),
+      error: null
+    }));
+  },
+
+  deleteArchivedCategory: async (id) => {
+    await get().hydrate();
+
+    const existing = get().categories.find(
+      (category) => category.id === id && !category.deletedAt
+    );
+
+    if (!existing) throw new Error("Category not found.");
+    if (DEFAULT_CATEGORY_IDS.has(id)) {
+      throw new Error("Default categories cannot be deleted.");
+    }
+    if (!existing.isArchived) {
+      throw new Error("Only archived categories can be deleted.");
+    }
+
+    await categoryRepository.deleteArchived(id);
+
+    set((state) => ({
+      categories: state.categories.filter((category) => category.id !== id),
       error: null
     }));
   },
