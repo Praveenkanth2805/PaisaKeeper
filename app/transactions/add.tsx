@@ -12,7 +12,7 @@ export default function AddTransactionScreen() {
 
   function handleSubmit(input: Parameters<typeof addTransaction>[0]) {
     addTransaction(input);
-    router.replace("/(tabs)/activity");
+    router.replace("/(tabs)/transactions");
   }
 
   return (

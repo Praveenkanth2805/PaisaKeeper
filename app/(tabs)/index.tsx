@@ -193,13 +193,13 @@ export default function DashboardScreen() {
         <View style={styles.section}>
           <RecentTransactions
             transactions={dashboard.recentTransactions}
-            onViewAll={() => router.push("/(tabs)/activity")}
+            onViewAll={() => router.push("/(tabs)/transactions")}
           />
         </View>
 
         <View style={styles.footer}>
           <AppText color={colors.textMuted} size={11}>
-            PaisaKeeper · Your Money. Your Control.
+            PaisaKeeper Â· Your Money. Your Control.
           </AppText>
         </View>
       </ScrollView>
