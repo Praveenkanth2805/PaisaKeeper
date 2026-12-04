@@ -60,7 +60,7 @@ export function AppButton({
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : (
-        <AppText color={textColor} variant="semibold" size={14}>
+        <AppText color={textColor} variant="semibold" size={14} style={{ textAlign: "center" }}>
           {title}
         </AppText>
       )}

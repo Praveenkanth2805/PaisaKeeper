@@ -404,6 +404,11 @@ export default function CategoriesScreen() {
                 autoCapitalize="words"
                 style={styles.nameInput}
               />
+              {formError ? (
+                <AppText color={colors.expense} size={12}>
+                  {formError}
+                </AppText>
+              ) : null}
 
               <AppText size={13} variant="semibold">Choose icon</AppText>
               <View style={styles.iconGrid}>
@@ -449,11 +454,7 @@ export default function CategoriesScreen() {
                 })}
               </View>
 
-              {formError ? (
-                <AppText color={colors.expense} size={12}>
-                  {formError}
-                </AppText>
-              ) : null}
+
 
               <Pressable
                 onPress={() => void handleSave()}
