@@ -1,22 +1,248 @@
-import { useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
-  TouchableOpacity,
   View
 } from "react-native";
-import { Cloud, UserRound, RefreshCw } from "lucide-react-native";
+import { useLocalSearchParams } from "expo-router";
+import { Cloud } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
+import {
+  BackupActions,
+  BackupReminderCard,
+  BackupSettingsCard,
+  GoogleAccountCard
+} from "@/components/backup";
 import { useTheme } from "@/hooks/useTheme";
+import { backupSettingsService } from "@/features/backup/backup-settings.service";
+import { googleAuthService } from "@/features/backup/google-auth.service";
+import { googleDriveService } from "@/features/backup/google-drive.service";
+import { createGoogleDriveBackup } from "@/features/backup/google-drive-backup.service";
+import { restoreGoogleDriveBackup } from "@/features/backup/backup-restore.service";
+import type { DriveAppDataFile } from "@/features/backup/google-drive.service";
 
 export default function BackupScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+  const { weeklyReminder } = useLocalSearchParams<{ weeklyReminder?: string }>();
+
   const [backupEnabled, setBackupEnabled] = useState(true);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  const [backupFiles, setBackupFiles] = useState<DriveAppDataFile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isBusy, setIsBusy] = useState(false);
+  const [showWeeklyReminder, setShowWeeklyReminder] = useState(false);
+
+  const refreshDriveFiles = useCallback(async (email: string | null) => {
+    if (!email) {
+      setBackupFiles([]);
+      return;
+    }
+
+    const accessToken = await googleAuthService.getAccessToken();
+    const files = await googleDriveService.listBackupFiles(accessToken);
+    setBackupFiles(files);
+  }, []);
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const settings = await backupSettingsService.get();
+
+      setBackupEnabled(settings.backupEnabled);
+      setAccountEmail(settings.googleAccountEmail);
+      setLastBackupAt(settings.lastBackupAt);
+
+      if (settings.googleAccountEmail) {
+        await refreshDriveFiles(settings.googleAccountEmail);
+      }
+    } catch (error) {
+      Alert.alert(
+        "Backup",
+        error instanceof Error ? error.message : "Unable to load backup details."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [refreshDriveFiles]);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  useEffect(() => {
+    if (weeklyReminder === "1" && !isLoading && !backupEnabled) {
+      setShowWeeklyReminder(true);
+    }
+  }, [weeklyReminder, isLoading, backupEnabled]);
+
+  const handleConnect = async () => {
+    if (isBusy) return;
+
+    setIsBusy(true);
+
+    try {
+      const connection = await googleAuthService.connect();
+
+      setAccountEmail(connection.email);
+      await refreshDriveFiles(connection.email);
+
+      Alert.alert(
+        "Google Account Connected",
+        `Connected successfully with ${connection.email}.`
+      );
+    } catch (error) {
+      Alert.alert(
+        "Connection Failed",
+        error instanceof Error ? error.message : "Unable to connect Google account."
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleDisconnect = () => {
+    Alert.alert(
+      "Disconnect Google Account",
+      "Google Drive access will be revoked. Your existing cloud backup will remain in your Google account.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Disconnect",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              setIsBusy(true);
+
+              try {
+                await googleAuthService.disconnect();
+                setAccountEmail(null);
+                setBackupFiles([]);
+                Alert.alert("Disconnected", "Google account disconnected.");
+              } catch (error) {
+                Alert.alert(
+                  "Disconnect Failed",
+                  error instanceof Error ? error.message : "Unable to disconnect account."
+                );
+              } finally {
+                setIsBusy(false);
+              }
+            })();
+          }
+        }
+      ]
+    );
+  };
+
+  const handleBackupToggle = async (enabled: boolean): Promise<boolean> => {
+    const previousValue = backupEnabled;
+    setBackupEnabled(enabled);
+
+    try {
+      await backupSettingsService.setBackupEnabled(enabled);
+      return true;
+    } catch {
+      setBackupEnabled(previousValue);
+      Alert.alert("Error", "Unable to save backup preference.");
+      return false;
+    }
+  };
+
+  const handleEnableFromReminder = async () => {
+    const success = await handleBackupToggle(true);
+
+    if (success) {
+      setShowWeeklyReminder(false);
+    }
+  };
+
+  const handleBackupNow = async () => {
+    if (!accountEmail || isBusy) return;
+
+    setIsBusy(true);
+
+    try {
+      const accessToken = await googleAuthService.getAccessToken();
+      const result = await createGoogleDriveBackup(accessToken);
+
+      setLastBackupAt(result.createdAt);
+      await refreshDriveFiles(accountEmail);
+
+      Alert.alert(
+        "Backup Complete",
+        "Your PaisaKeeper data was backed up to Google Drive."
+      );
+    } catch (error) {
+      Alert.alert(
+        "Backup Failed",
+        error instanceof Error ? error.message : "Unable to create Google Drive backup."
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const performRestore = async (file: DriveAppDataFile) => {
+    if (!accountEmail || isBusy) return;
+
+    setIsBusy(true);
+
+    try {
+      const accessToken = await googleAuthService.getAccessToken();
+      const encryptionKey = await googleDriveService.getEncryptionKey(accessToken);
+
+      if (!encryptionKey) {
+        throw new Error("Google Drive encryption key was not found.");
+      }
+
+      const encryptedContent = await googleDriveService.downloadBackup(
+        accessToken,
+        file.id
+      );
+
+      const result = await restoreGoogleDriveBackup(
+        encryptedContent,
+        encryptionKey
+      );
+
+      Alert.alert(
+        "Restore Complete",
+        `Your PaisaKeeper data has been restored.\n\nA local safety backup was created.\n\nNotifications: ${
+          result.notificationsRestored ? "Restored" : "Could not refresh"
+        }`
+      );
+    } catch (error) {
+      Alert.alert(
+        "Restore Failed",
+        error instanceof Error ? error.message : "Unable to restore Google Drive backup."
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRestore = () => {
+    const latestBackup = backupFiles[0];
+
+    if (!latestBackup) return;
+
+    Alert.alert(
+      "Restore from Google Drive",
+      "This will replace your current PaisaKeeper data with the selected cloud backup. A local safety backup will be created first. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Restore",
+          style: "destructive",
+          onPress: () => void performRestore(latestBackup)
+        }
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
@@ -30,6 +256,14 @@ export default function BackupScreen() {
           showBack
         />
 
+        {showWeeklyReminder && (
+          <BackupReminderCard
+            disabled={isBusy}
+            onEnable={() => void handleEnableFromReminder()}
+            onRemindLater={() => setShowWeeklyReminder(false)}
+          />
+        )}
+
         <View style={styles.card}>
           <View style={styles.sectionHeading}>
             <Cloud size={21} color={colors.primary} />
@@ -41,77 +275,31 @@ export default function BackupScreen() {
             Connect your Google account to get started.
           </Text>
 
-          <View style={styles.accountRow}>
-            <View style={styles.accountIcon}>
-              <UserRound size={21} color={colors.primary} />
-            </View>
-            <View style={styles.accountDetails}>
-              <Text style={styles.accountTitle}>Google account</Text>
-              <Text style={styles.accountStatus}>Not connected</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.connectButton}
-              onPress={() =>
-                Alert.alert(
-                  "Coming soon",
-                  "Google account connection will be available after Google OAuth implementation."
-                )
-              }
-              accessibilityRole="button"
-            >
-              <Text style={styles.connectButtonText}>Connect</Text>
-            </TouchableOpacity>
-          </View>
+          <GoogleAccountCard
+            accountEmail={accountEmail}
+            isLoading={isLoading}
+            isBusy={isBusy}
+            onConnect={() => void handleConnect()}
+            onDisconnect={handleDisconnect}
+          />
 
-          <View style={styles.settingDivider} />
+          <View style={styles.divider} />
 
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleDetails}>
-              <Text style={styles.accountTitle}>Automatic Backup</Text>
-              <Text style={styles.settingDescription}>
-                Keep automatic backup enabled for your account.
-              </Text>
-            </View>
-            <Switch
-              value={backupEnabled}
-              onValueChange={setBackupEnabled}
-              trackColor={{
-                false: colors.border,
-                true: colors.primary
-              }}
-              thumbColor={colors.white}
-              accessibilityLabel="Automatic Backup"
+          <BackupSettingsCard
+            backupEnabled={backupEnabled}
+            lastBackupAt={lastBackupAt}
+            disabled={isBusy}
+            onToggle={(enabled) => void handleBackupToggle(enabled)}
+          />
+
+          {accountEmail && (
+            <BackupActions
+              hasBackup={backupFiles.length > 0}
+              isBusy={isBusy}
+              onBackupNow={() => void handleBackupNow()}
+              onRestore={handleRestore}
             />
-          </View>
-
-          <Text style={styles.backupNote}>
-            Connect your Google account to activate cloud backup. Your
-            automatic backup preference is not saved yet.
-          </Text>
-
-          <View style={styles.settingDivider} />
-
-          <View style={styles.lastBackupRow}>
-            <View>
-              <Text style={styles.accountTitle}>Last Backup</Text>
-              <Text style={styles.settingDescription}>Not backed up yet</Text>
-            </View>
-            <RefreshCw size={19} color={colors.textMuted} />
-          </View>
-
-          <TouchableOpacity
-            style={styles.primaryButton}
-            onPress={() =>
-              Alert.alert(
-                "Google Drive Backup",
-                "Connect your Google account first. Cloud backup will be available after Google Drive integration is completed."
-              )
-            }
-            accessibilityRole="button"
-          >
-            <Cloud size={18} color={colors.white} />
-            <Text style={styles.primaryButtonText}>Back Up Now</Text>
-          </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -153,91 +341,10 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       lineHeight: 19,
       marginBottom: 16
     },
-    accountRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 11,
-      paddingVertical: 8
-    },
-    accountIcon: {
-      width: 42,
-      height: 42,
-      borderRadius: 12,
-      backgroundColor: colors.primarySoft,
-      alignItems: "center",
-      justifyContent: "center"
-    },
-    accountDetails: {
-      flex: 1,
-      gap: 4
-    },
-    accountTitle: {
-      color: colors.text,
-      fontSize: 13,
-      fontWeight: "700"
-    },
-    accountStatus: {
-      color: colors.textMuted,
-      fontSize: 12
-    },
-    connectButton: {
-      borderWidth: 1,
-      borderColor: colors.primary,
-      borderRadius: 9,
-      paddingHorizontal: 13,
-      paddingVertical: 8
-    },
-    connectButtonText: {
-      color: colors.primary,
-      fontSize: 12,
-      fontWeight: "700"
-    },
-    settingDivider: {
+    divider: {
       height: 1,
       backgroundColor: colors.border,
       marginVertical: 14
-    },
-    toggleRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 12
-    },
-    toggleDetails: {
-      flex: 1,
-      gap: 4
-    },
-    settingDescription: {
-      color: colors.textSecondary,
-      fontSize: 11,
-      lineHeight: 17
-    },
-    backupNote: {
-      color: colors.textMuted,
-      fontSize: 11,
-      lineHeight: 17,
-      marginTop: 8
-    },
-    lastBackupRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between"
-    },
-    primaryButton: {
-      minHeight: 48,
-      borderRadius: 12,
-      backgroundColor: colors.primary,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 9,
-      marginTop: 17,
-      paddingHorizontal: 12
-    },
-    primaryButtonText: {
-      color: colors.white,
-      fontSize: 14,
-      fontWeight: "700"
     }
   });
 }

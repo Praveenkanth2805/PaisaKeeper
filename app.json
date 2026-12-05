@@ -48,6 +48,7 @@
       "typedRoutes": true
     },
     "extra": {
+      "googleWebClientId": "997570954058-dhuvmcvbl7o6e1b5s31imqmhg8ljblbh.apps.googleusercontent.com",
       "router": {
         "asyncRoutes": {
           "web": true

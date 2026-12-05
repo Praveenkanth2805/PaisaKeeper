@@ -1,5 +1,14 @@
-﻿import { NativeModule, requireNativeModule } from 'expo'
+import { NativeModule, requireNativeModule } from "expo";
 
-declare class PaisaGoogleDriveModule extends NativeModule {}
+export type GoogleDriveConnection = {
+  email: string;
+  grantedScopes: string[];
+};
 
-export default requireNativeModule<PaisaGoogleDriveModule>('PaisaGoogleDrive')
+declare class PaisaGoogleDriveModule extends NativeModule {
+  connect(webClientId: string): Promise<GoogleDriveConnection>;
+  getAccessToken(): Promise<string>;
+  disconnect(email: string): Promise<boolean>;
+}
+
+export default requireNativeModule<PaisaGoogleDriveModule>("PaisaGoogleDrive");

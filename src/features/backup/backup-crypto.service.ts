@@ -321,3 +321,165 @@ export async function decryptBackupPayload(
     decryptedBytes?.fill(0);
   }
 }
+const DRIVE_BACKUP_MAGIC = "PAISAKEEPER_DRIVE_BACKUP";
+const DRIVE_KEY_LENGTH = 32;
+
+type DriveBackupEnvelope = {
+  magic: typeof DRIVE_BACKUP_MAGIC;
+  backupFormatVersion: 1;
+  encryption: {
+    algorithm: "AES-256-GCM";
+    keySource: "GOOGLE_DRIVE_APPDATA";
+    keyVersion: 1;
+  };
+  payload: string;
+};
+
+function createDriveAuthenticatedHeader(): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify({
+    magic: DRIVE_BACKUP_MAGIC,
+    backupFormatVersion: 1,
+    encryption: {
+      algorithm: "AES-256-GCM",
+      keySource: "GOOGLE_DRIVE_APPDATA",
+      keyVersion: 1
+    }
+  }));
+}
+
+function validateDriveKey(keyBase64: string): Uint8Array {
+  const keyBytes = decodeBase64(keyBase64);
+
+  if (keyBytes.length !== DRIVE_KEY_LENGTH) {
+    keyBytes.fill(0);
+    throw new BackupCryptoError(
+      "INVALID_BACKUP",
+      "Google Drive encryption key is invalid."
+    );
+  }
+
+  return keyBytes;
+}
+
+export async function generateDriveEncryptionKey(): Promise<string> {
+  const keyBytes = await getRandomBytesAsync(DRIVE_KEY_LENGTH);
+
+  try {
+    return encodeBase64(keyBytes);
+  } finally {
+    keyBytes.fill(0);
+  }
+}
+
+export async function encryptDriveBackupPayload(
+  plaintext: string,
+  keyBase64: string
+): Promise<string> {
+  if (typeof plaintext !== "string" || !plaintext.length) {
+    throw new Error("Backup content cannot be empty.");
+  }
+
+  const keyBytes = validateDriveKey(keyBase64);
+  const plaintextBytes = new TextEncoder().encode(plaintext);
+  const additionalData = createDriveAuthenticatedHeader();
+
+  try {
+    const key = await AESEncryptionKey.import(keyBytes);
+
+    const sealedData = await aesEncryptAsync(plaintextBytes, key, {
+      additionalData,
+      tagLength: TAG_LENGTH
+    });
+
+    const envelope: DriveBackupEnvelope = {
+      magic: DRIVE_BACKUP_MAGIC,
+      backupFormatVersion: 1,
+      encryption: {
+        algorithm: "AES-256-GCM",
+        keySource: "GOOGLE_DRIVE_APPDATA",
+        keyVersion: 1
+      },
+      payload: await sealedData.combined("base64") as string
+    };
+
+    return JSON.stringify(envelope);
+  } finally {
+    keyBytes.fill(0);
+    plaintextBytes.fill(0);
+    additionalData.fill(0);
+  }
+}
+
+export async function decryptDriveBackupPayload(
+  encryptedBackup: string,
+  keyBase64: string
+): Promise<string> {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(encryptedBackup);
+  } catch {
+    throw new BackupCryptoError("INVALID_BACKUP", "Backup file is not valid JSON.");
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new BackupCryptoError("INVALID_BACKUP", "Backup file is invalid.");
+  }
+
+  const envelope = parsed as Record<string, unknown>;
+  const encryption = envelope.encryption;
+
+  if (
+    envelope.magic !== DRIVE_BACKUP_MAGIC ||
+    envelope.backupFormatVersion !== 1 ||
+    !encryption ||
+    typeof encryption !== "object" ||
+    Array.isArray(encryption) ||
+    (encryption as Record<string, unknown>).algorithm !== "AES-256-GCM" ||
+    (encryption as Record<string, unknown>).keySource !== "GOOGLE_DRIVE_APPDATA" ||
+    (encryption as Record<string, unknown>).keyVersion !== 1 ||
+    typeof envelope.payload !== "string"
+  ) {
+    throw new BackupCryptoError(
+      "INVALID_BACKUP",
+      "Google Drive backup format is invalid or unsupported."
+    );
+  }
+
+  const keyBytes = validateDriveKey(keyBase64);
+  const payload = decodeBase64(envelope.payload);
+  const additionalData = createDriveAuthenticatedHeader();
+
+  let decryptedBytes: Uint8Array | null = null;
+
+  try {
+    if (payload.length < 12 + TAG_LENGTH) {
+      throw new BackupCryptoError("INVALID_BACKUP", "Backup data is incomplete.");
+    }
+
+    const key = await AESEncryptionKey.import(keyBytes);
+    const sealedData = AESSealedData.fromCombined(payload, {
+      ivLength: 12,
+      tagLength: TAG_LENGTH
+    });
+
+    decryptedBytes = await aesDecryptAsync(sealedData, key, {
+      additionalData,
+      output: "bytes"
+    }) as Uint8Array;
+
+    return new TextDecoder("utf-8", { fatal: true }).decode(decryptedBytes);
+  } catch (error) {
+    if (error instanceof BackupCryptoError) throw error;
+
+    throw new BackupCryptoError(
+      "DECRYPT_FAILED",
+      "Unable to decrypt Google Drive backup. The encryption key may be incorrect or the file may be corrupted."
+    );
+  } finally {
+    keyBytes.fill(0);
+    payload.fill(0);
+    additionalData.fill(0);
+    decryptedBytes?.fill(0);
+  }
+}

@@ -1,7 +1,6 @@
-﻿
-import { useEffect, useState } from "react";
-import { View, ActivityIndicator, AppState } from "react-native";
-import { Stack } from "expo-router";
+﻿import { useEffect, useState } from "react";
+import { View, ActivityIndicator, AppState, Platform } from "react-native";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -10,10 +9,9 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAccountStore } from "@/store/account.store";
 import { useTransactionStore } from "@/store/transaction.store";
 import * as Notifications from "expo-notifications";
-import { router } from "expo-router";
-import { Platform } from "react-native";
 import { notificationInboxRepository } from "@/features/notifications/notification-inbox.repository";
 import { refreshBillReminderSchedules } from "@/features/notifications/bill-reminder.utils";
+import { backupSettingsService } from "@/features/backup/backup-settings.service";
 
 export default function RootLayout() {
   const { colors, isDark } = useTheme();
@@ -47,58 +45,84 @@ export default function RootLayout() {
     };
   }, []);
 
-useEffect(() => {
-  if (!isReady || Platform.OS === "web") return;
+  useEffect(() => {
+    if (!isReady || Platform.OS === "web") return;
 
-  let refreshing = false;
+    let refreshing = false;
+    let checkingBackupReminder = false;
 
-  async function refreshSchedules() {
-    if (refreshing) return;
+    async function refreshSchedules() {
+      if (refreshing) return;
 
-    refreshing = true;
-    try {
-      await refreshBillReminderSchedules();
-    } catch {
-      // A later foreground refresh can retry scheduling.
-    } finally {
-      refreshing = false;
+      refreshing = true;
+      try {
+        await refreshBillReminderSchedules();
+      } catch {
+        // A later foreground refresh can retry scheduling.
+      } finally {
+        refreshing = false;
+      }
     }
-  }
 
-  const receivedSubscription = Notifications.addNotificationReceivedListener(
-    (notification) => {
-      const notificationId = notification.request.identifier;
-      void notificationInboxRepository.markDeliveredByNotificationId(notificationId);
-      void refreshSchedules();
+    async function checkBackupReminder() {
+      if (checkingBackupReminder) return;
+
+      checkingBackupReminder = true;
+
+      try {
+        const shouldShow =
+          await backupSettingsService.shouldShowWeeklyReminder();
+
+        if (shouldShow) {
+          await backupSettingsService.recordWeeklyReminderShown();
+
+          router.push({
+            pathname: "/backup",
+            params: { weeklyReminder: "1" }
+          });
+        }
+      } catch {
+        // A later foreground check can retry the reminder.
+      } finally {
+        checkingBackupReminder = false;
+      }
     }
-  );
 
-  const responseSubscription = Notifications.addNotificationResponseReceivedListener(
-    (response) => {
-      const notificationId = response.notification.request.identifier;
-      void notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+    const receivedSubscription = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        const notificationId = notification.request.identifier;
+        void notificationInboxRepository.markDeliveredByNotificationId(notificationId);
+        void refreshSchedules();
+      }
+    );
 
-      const data = response.notification.request.content.data;
-      if (data?.type === "bill") router.push("/reminders");
-      if (data?.type === "budget") router.push("/budgets");
-    }
-  );
+    const responseSubscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const notificationId = response.notification.request.identifier;
+        void notificationInboxRepository.markDeliveredByNotificationId(notificationId);
 
-  const appStateSubscription = AppState.addEventListener("change", (state) => {
-    if (state === "active") {
-      void refreshSchedules();
-    }
-  });
+        const data = response.notification.request.content.data;
+        if (data?.type === "bill") router.push("/reminders");
+        if (data?.type === "budget") router.push("/budgets");
+      }
+    );
 
-  void refreshSchedules();
+    const appStateSubscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void refreshSchedules();
+        void checkBackupReminder();
+      }
+    });
 
-  return () => {
-    receivedSubscription.remove();
-    responseSubscription.remove();
-    appStateSubscription.remove();
-  };
-}, [isReady]);
+    void refreshSchedules();
+    void checkBackupReminder();
 
+    return () => {
+      receivedSubscription.remove();
+      responseSubscription.remove();
+      appStateSubscription.remove();
+    };
+  }, [isReady]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -158,4 +182,3 @@ useEffect(() => {
     </GestureHandlerRootView>
   );
 }
-
