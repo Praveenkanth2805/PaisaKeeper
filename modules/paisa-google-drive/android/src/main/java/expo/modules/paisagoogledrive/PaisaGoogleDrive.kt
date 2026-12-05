@@ -1,3 +1,4 @@
+
 package expo.modules.paisagoogledrive
 
 import android.accounts.Account
@@ -130,6 +131,21 @@ class PaisaGoogleDrive : Module() {
       }
 
       val result = authorizeDriveAccess(activity)
+
+      result.accessToken
+        ?: throw IllegalStateException("Google Drive access token is unavailable.")
+    }
+
+    AsyncFunction("getAccessTokenSilently") Coroutine {
+      val activity = withContext(Dispatchers.Main) {
+        appContext.throwingActivity
+      }
+
+      val result = authorizeDriveAccess(
+        activity = activity,
+        allowResolution = false
+      )
+
       result.accessToken
         ?: throw IllegalStateException("Google Drive access token is unavailable.")
     }
@@ -161,7 +177,8 @@ class PaisaGoogleDrive : Module() {
   }
 
   private suspend fun authorizeDriveAccess(
-    activity: Activity
+    activity: Activity,
+    allowResolution: Boolean = true
   ): AuthorizationResult {
     val request = AuthorizationRequest.builder()
       .setRequestedScopes(listOf(driveAppDataScope))
@@ -172,6 +189,12 @@ class PaisaGoogleDrive : Module() {
 
     if (!result.hasResolution()) {
       return result
+    }
+
+    if (!allowResolution) {
+      throw IllegalStateException(
+        "Google Drive permission needs authorization. Open Backup settings to reconnect."
+      )
     }
 
     val pendingIntent = result.pendingIntent

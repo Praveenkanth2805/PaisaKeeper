@@ -1,4 +1,5 @@
-﻿import * as SecureStore from "expo-secure-store";
+﻿
+import * as SecureStore from "expo-secure-store";
 
 const SETTINGS_KEY = "paisakeeper_backup_settings";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -8,19 +9,23 @@ export type BackupSettings = {
   googleAccountEmail: string | null;
   lastBackupAt: string | null;
   lastWeeklyReminderAt: string | null;
+  driveRestoreSafetyBackupUri: string | null;
 };
 
 const DEFAULT_SETTINGS: BackupSettings = {
   backupEnabled: true,
   googleAccountEmail: null,
   lastBackupAt: null,
-  lastWeeklyReminderAt: null
+  lastWeeklyReminderAt: null,
+  driveRestoreSafetyBackupUri: null
 };
 
 async function readSettings(): Promise<BackupSettings> {
   const stored = await SecureStore.getItemAsync(SETTINGS_KEY);
 
-  if (!stored) return { ...DEFAULT_SETTINGS };
+  if (!stored) {
+    return { ...DEFAULT_SETTINGS };
+  }
 
   try {
     const parsed = JSON.parse(stored) as Partial<BackupSettings>;
@@ -37,7 +42,11 @@ async function readSettings(): Promise<BackupSettings> {
         : null,
       lastWeeklyReminderAt: typeof parsed.lastWeeklyReminderAt === "string"
         ? parsed.lastWeeklyReminderAt
-        : null
+        : null,
+      driveRestoreSafetyBackupUri:
+        typeof parsed.driveRestoreSafetyBackupUri === "string"
+          ? parsed.driveRestoreSafetyBackupUri
+          : null
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -72,20 +81,49 @@ export const backupSettingsService = {
     return updated;
   },
 
+  async setDriveRestoreSafetyBackupUri(uri: string): Promise<BackupSettings> {
+    const settings = await readSettings();
+    const updated = {
+      ...settings,
+      driveRestoreSafetyBackupUri: uri
+    };
+    await writeSettings(updated);
+    return updated;
+  },
+
+  async clearDriveRestoreSafetyBackup(): Promise<BackupSettings> {
+    const settings = await readSettings();
+    const updated = {
+      ...settings,
+      driveRestoreSafetyBackupUri: null
+    };
+    await writeSettings(updated);
+    return updated;
+  },
+
   async shouldShowWeeklyReminder(now = Date.now()): Promise<boolean> {
     const settings = await readSettings();
 
-    if (settings.backupEnabled) return false;
-    if (!settings.lastWeeklyReminderAt) return true;
+    if (settings.backupEnabled) {
+      return false;
+    }
+
+    if (!settings.lastWeeklyReminderAt) {
+      return true;
+    }
 
     const lastReminder = Date.parse(settings.lastWeeklyReminderAt);
 
-    if (!Number.isFinite(lastReminder)) return true;
+    if (!Number.isFinite(lastReminder)) {
+      return true;
+    }
 
     return now - lastReminder >= WEEK_MS;
   },
 
-  async recordWeeklyReminderShown(date = new Date().toISOString()): Promise<void> {
+  async recordWeeklyReminderShown(
+    date = new Date().toISOString()
+  ): Promise<void> {
     const settings = await readSettings();
     await writeSettings({
       ...settings,

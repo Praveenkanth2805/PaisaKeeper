@@ -1,4 +1,5 @@
-﻿import { exportBackupJson } from "./backup.repository";
+﻿
+import { exportBackupJson } from "./backup.repository";
 import {
   encryptDriveBackupPayload,
   generateDriveEncryptionKey
@@ -6,33 +7,45 @@ import {
 import { googleDriveService, type DriveAppDataFile } from "./google-drive.service";
 import { backupSettingsService } from "./backup-settings.service";
 
+let backupInProgress = false;
+
 export async function createGoogleDriveBackup(
   accessToken: string
 ): Promise<{ file: DriveAppDataFile; createdAt: string }> {
+  if (backupInProgress) {
+    throw new Error("A Google Drive backup is already in progress.");
+  }
+
   if (!accessToken.trim()) {
     throw new Error("Google Drive access token is missing.");
   }
 
-  let encryptionKey = await googleDriveService.getEncryptionKey(accessToken);
+  backupInProgress = true;
 
-  if (!encryptionKey) {
-    encryptionKey = await generateDriveEncryptionKey();
-    await googleDriveService.saveEncryptionKey(accessToken, encryptionKey);
+  try {
+    let encryptionKey = await googleDriveService.getEncryptionKey(accessToken);
+
+    if (!encryptionKey) {
+      encryptionKey = await generateDriveEncryptionKey();
+      await googleDriveService.saveEncryptionKey(accessToken, encryptionKey);
+    }
+
+    const backupJson = await exportBackupJson();
+    const encryptedBackup = await encryptDriveBackupPayload(
+      backupJson,
+      encryptionKey
+    );
+
+    const file = await googleDriveService.uploadBackup(
+      accessToken,
+      encryptedBackup
+    );
+
+    const createdAt = new Date().toISOString();
+    await backupSettingsService.setLastBackupAt(createdAt);
+
+    return { file, createdAt };
+  } finally {
+    backupInProgress = false;
   }
-
-  const backupJson = await exportBackupJson();
-  const encryptedBackup = await encryptDriveBackupPayload(
-    backupJson,
-    encryptionKey
-  );
-
-  const file = await googleDriveService.uploadBackup(
-    accessToken,
-    encryptedBackup
-  );
-
-  const createdAt = new Date().toISOString();
-  await backupSettingsService.setLastBackupAt(createdAt);
-
-  return { file, createdAt };
 }

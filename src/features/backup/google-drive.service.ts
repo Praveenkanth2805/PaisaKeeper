@@ -1,4 +1,7 @@
-﻿const DRIVE_API = "https://www.googleapis.com/drive/v3/files";
+﻿
+import { validateDriveKey } from "./backup-crypto.service";
+
+const DRIVE_API = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
 const BACKUP_FILE_NAME = "paisakeeper-backup-v1.enc";
 const KEY_FILE_NAME = "paisakeeper-encryption-key-v1.json";
@@ -13,6 +16,12 @@ export type DriveAppDataFile = {
 
 type DriveFileList = {
   files?: DriveAppDataFile[];
+};
+
+type DriveEncryptionKeyFile = {
+  formatVersion: 1;
+  algorithm: "AES-256-GCM";
+  key: string;
 };
 
 async function driveRequest(
@@ -150,6 +159,42 @@ async function upsertFile(
   return uploadFile(accessToken, name, content, existing?.id);
 }
 
+function parseEncryptionKeyFile(content: string): DriveEncryptionKeyFile {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error("Google Drive encryption key file is invalid.");
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error("Google Drive encryption key file is invalid.");
+  }
+
+  const value = parsed as Record<string, unknown>;
+
+  if (
+    value.formatVersion !== 1 ||
+    value.algorithm !== "AES-256-GCM" ||
+    typeof value.key !== "string"
+  ) {
+    throw new Error("Google Drive encryption key file has an unsupported format.");
+  }
+
+  try {
+    validateDriveKey(value.key);
+  } catch {
+    throw new Error("Google Drive encryption key is invalid.");
+  }
+
+  return {
+    formatVersion: 1,
+    algorithm: "AES-256-GCM",
+    key: value.key
+  };
+}
+
 export const googleDriveService = {
   async listBackupFiles(accessToken: string): Promise<DriveAppDataFile[]> {
     return listFiles(accessToken, BACKUP_FILE_NAME);
@@ -171,29 +216,21 @@ export const googleDriveService = {
     if (!files.length) return null;
 
     const content = await downloadFile(accessToken, files[0].id);
+    const keyFile = parseEncryptionKeyFile(content);
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      throw new Error("Google Drive encryption key file is invalid.");
-    }
-
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      typeof (parsed as Record<string, unknown>).key !== "string"
-    ) {
-      throw new Error("Google Drive encryption key file is invalid.");
-    }
-
-    return (parsed as { key: string }).key;
+    return keyFile.key;
   },
 
   async saveEncryptionKey(
     accessToken: string,
     key: string
   ): Promise<void> {
+    try {
+      validateDriveKey(key);
+    } catch {
+      throw new Error("Cannot save an invalid Google Drive encryption key.");
+    }
+
     await upsertFile(
       accessToken,
       KEY_FILE_NAME,

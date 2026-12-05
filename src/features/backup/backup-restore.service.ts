@@ -1,4 +1,5 @@
-﻿import * as SecureStore from "expo-secure-store";
+﻿
+import * as SecureStore from "expo-secure-store";
 import { getDatabase } from "../../database/client";
 import {
   BACKUP_TABLE_NAMES,
@@ -12,12 +13,10 @@ import {
 } from "./backup-crypto.service";
 import { parseAndValidateBackup } from "./backup-validation.service";
 import { createEncryptedBackup } from "./backup.service";
-import {
-  rebuildBillReminderSchedules
-} from "../notifications/bill-reminder.utils";
-import {
-  notificationPreferencesRepository
-} from "../notifications/notification-preferences.repository";
+import { readEncryptedBackup } from "./backup-storage.service";
+import { backupSettingsService } from "./backup-settings.service";
+import { rebuildBillReminderSchedules } from "../notifications/bill-reminder.utils";
+import { notificationPreferencesRepository } from "../notifications/notification-preferences.repository";
 import { useAccountStore } from "../../store/account.store";
 import { useCategoryStore } from "../../store/category.store";
 import { useTransactionStore } from "../../store/transaction.store";
@@ -200,12 +199,11 @@ async function replaceDatabaseData(
 }
 
 async function createDriveRestoreSafetyBackup(): Promise<string> {
-  const safetyPassword = await generateDriveEncryptionKey();
-
-  await SecureStore.setItemAsync(
-    DRIVE_RESTORE_SAFETY_KEY,
-    safetyPassword
+  const previousKey = await SecureStore.getItemAsync(
+    DRIVE_RESTORE_SAFETY_KEY
   );
+  const previousSettings = await backupSettingsService.get();
+  const safetyPassword = await generateDriveEncryptionKey();
 
   try {
     const backup = await createEncryptedBackup(
@@ -213,9 +211,34 @@ async function createDriveRestoreSafetyBackup(): Promise<string> {
       "PaisaKeeper-Drive-Restore-Safety"
     );
 
+    await SecureStore.setItemAsync(
+      DRIVE_RESTORE_SAFETY_KEY,
+      safetyPassword
+    );
+
+    await backupSettingsService.setDriveRestoreSafetyBackupUri(
+      backup.uri
+    );
+
     return backup.uri;
   } catch (error) {
-    await SecureStore.deleteItemAsync(DRIVE_RESTORE_SAFETY_KEY);
+    if (previousKey) {
+      await SecureStore.setItemAsync(
+        DRIVE_RESTORE_SAFETY_KEY,
+        previousKey
+      );
+    } else {
+      await SecureStore.deleteItemAsync(DRIVE_RESTORE_SAFETY_KEY);
+    }
+
+    if (previousSettings.driveRestoreSafetyBackupUri) {
+      await backupSettingsService.setDriveRestoreSafetyBackupUri(
+        previousSettings.driveRestoreSafetyBackupUri
+      );
+    } else {
+      await backupSettingsService.clearDriveRestoreSafetyBackup();
+    }
+
     throw error;
   }
 }
@@ -290,6 +313,30 @@ export async function restoreGoogleDriveBackup(
   await ensureFinanceTables();
 
   const safetyBackupUri = await createDriveRestoreSafetyBackup();
+
+  return applyRestoredBackup(payload, safetyBackupUri);
+}
+
+export async function restoreDriveRestoreSafetyBackup(): Promise<RestoreResult> {
+  const [safetyPassword, settings] = await Promise.all([
+    SecureStore.getItemAsync(DRIVE_RESTORE_SAFETY_KEY),
+    backupSettingsService.get()
+  ]);
+
+  const safetyBackupUri = settings.driveRestoreSafetyBackupUri;
+
+  if (!safetyPassword || !safetyBackupUri) {
+    throw new Error("No recoverable Google Drive safety backup was found.");
+  }
+
+  const encryptedContent = await readEncryptedBackup(safetyBackupUri);
+  const decrypted = await decryptBackupPayload(
+    encryptedContent,
+    safetyPassword
+  );
+  const payload = parseAndValidateBackup(decrypted);
+
+  await ensureFinanceTables();
 
   return applyRestoredBackup(payload, safetyBackupUri);
 }

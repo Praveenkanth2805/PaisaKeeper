@@ -1,3 +1,4 @@
+
 import { NativeModule, requireNativeModule } from "expo";
 
 export type GoogleDriveConnection = {
@@ -8,6 +9,7 @@ export type GoogleDriveConnection = {
 declare class PaisaGoogleDriveModule extends NativeModule {
   connect(webClientId: string): Promise<GoogleDriveConnection>;
   getAccessToken(): Promise<string>;
+  getAccessTokenSilently(): Promise<string>;
   disconnect(email: string): Promise<boolean>;
 }
 

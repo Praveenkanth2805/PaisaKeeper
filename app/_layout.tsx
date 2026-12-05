@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿
+import { useEffect, useState } from "react";
 import { View, ActivityIndicator, AppState, Platform } from "react-native";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -12,6 +13,7 @@ import * as Notifications from "expo-notifications";
 import { notificationInboxRepository } from "@/features/notifications/notification-inbox.repository";
 import { refreshBillReminderSchedules } from "@/features/notifications/bill-reminder.utils";
 import { backupSettingsService } from "@/features/backup/backup-settings.service";
+import { automaticBackupService } from "@/features/backup/automatic-backup.service";
 
 export default function RootLayout() {
   const { colors, isDark } = useTheme();
@@ -88,6 +90,10 @@ export default function RootLayout() {
       }
     }
 
+    function checkAutomaticBackup() {
+      void automaticBackupService.run();
+    }
+
     const receivedSubscription = Notifications.addNotificationReceivedListener(
       (notification) => {
         const notificationId = notification.request.identifier;
@@ -111,11 +117,13 @@ export default function RootLayout() {
       if (state === "active") {
         void refreshSchedules();
         void checkBackupReminder();
+        checkAutomaticBackup();
       }
     });
 
     void refreshSchedules();
     void checkBackupReminder();
+    checkAutomaticBackup();
 
     return () => {
       receivedSubscription.remove();

@@ -347,7 +347,7 @@ function createDriveAuthenticatedHeader(): Uint8Array {
   }));
 }
 
-function validateDriveKey(keyBase64: string): Uint8Array {
+export function validateDriveKey(keyBase64: string): Uint8Array {
   const keyBytes = decodeBase64(keyBase64);
 
   if (keyBytes.length !== DRIVE_KEY_LENGTH) {

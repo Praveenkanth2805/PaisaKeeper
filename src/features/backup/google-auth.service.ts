@@ -1,4 +1,5 @@
-﻿import Constants from "expo-constants";
+﻿
+import Constants from "expo-constants";
 import PaisaGoogleDrive from "../../../modules/paisa-google-drive/src/PaisaGoogleDrive";
 import { backupSettingsService } from "./backup-settings.service";
 
@@ -13,6 +14,14 @@ function getWebClientId(): string {
   }
 
   return clientId;
+}
+
+async function ensureConnectedAccount(): Promise<void> {
+  const settings = await backupSettingsService.get();
+
+  if (!settings.googleAccountEmail) {
+    throw new Error("Connect a Google account first.");
+  }
 }
 
 export const googleAuthService = {
@@ -33,16 +42,24 @@ export const googleAuthService = {
   },
 
   async getAccessToken(): Promise<string> {
-    const settings = await backupSettingsService.get();
-
-    if (!settings.googleAccountEmail) {
-      throw new Error("Connect a Google account first.");
-    }
+    await ensureConnectedAccount();
 
     const accessToken = await PaisaGoogleDrive.getAccessToken();
 
     if (!accessToken.trim()) {
       throw new Error("Unable to obtain Google Drive access token.");
+    }
+
+    return accessToken;
+  },
+
+  async getAccessTokenSilently(): Promise<string> {
+    await ensureConnectedAccount();
+
+    const accessToken = await PaisaGoogleDrive.getAccessTokenSilently();
+
+    if (!accessToken.trim()) {
+      throw new Error("Unable to obtain Google Drive access token silently.");
     }
 
     return accessToken;

@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +9,7 @@ import {
   View
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { Cloud } from "lucide-react-native";
+import { Cloud, RotateCcw } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
 import {
@@ -22,7 +23,10 @@ import { backupSettingsService } from "@/features/backup/backup-settings.service
 import { googleAuthService } from "@/features/backup/google-auth.service";
 import { googleDriveService } from "@/features/backup/google-drive.service";
 import { createGoogleDriveBackup } from "@/features/backup/google-drive-backup.service";
-import { restoreGoogleDriveBackup } from "@/features/backup/backup-restore.service";
+import {
+  restoreGoogleDriveBackup,
+  restoreDriveRestoreSafetyBackup
+} from "@/features/backup/backup-restore.service";
 import type { DriveAppDataFile } from "@/features/backup/google-drive.service";
 
 export default function BackupScreen() {
@@ -37,6 +41,7 @@ export default function BackupScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [showWeeklyReminder, setShowWeeklyReminder] = useState(false);
+  const [hasSafetyBackup, setHasSafetyBackup] = useState(false);
 
   const refreshDriveFiles = useCallback(async (email: string | null) => {
     if (!email) {
@@ -56,6 +61,9 @@ export default function BackupScreen() {
       setBackupEnabled(settings.backupEnabled);
       setAccountEmail(settings.googleAccountEmail);
       setLastBackupAt(settings.lastBackupAt);
+      setHasSafetyBackup(
+        Boolean(settings.driveRestoreSafetyBackupUri)
+      );
 
       if (settings.googleAccountEmail) {
         await refreshDriveFiles(settings.googleAccountEmail);
@@ -209,6 +217,8 @@ export default function BackupScreen() {
         encryptionKey
       );
 
+      setHasSafetyBackup(true);
+
       Alert.alert(
         "Restore Complete",
         `Your PaisaKeeper data has been restored.\n\nA local safety backup was created.\n\nNotifications: ${
@@ -216,6 +226,11 @@ export default function BackupScreen() {
         }`
       );
     } catch (error) {
+      const settings = await backupSettingsService.get().catch(() => null);
+      setHasSafetyBackup(
+        Boolean(settings?.driveRestoreSafetyBackupUri)
+      );
+
       Alert.alert(
         "Restore Failed",
         error instanceof Error ? error.message : "Unable to restore Google Drive backup."
@@ -239,6 +254,45 @@ export default function BackupScreen() {
           text: "Restore",
           style: "destructive",
           onPress: () => void performRestore(latestBackup)
+        }
+      ]
+    );
+  };
+
+  const performSafetyRecovery = async () => {
+    if (isBusy) return;
+
+    setIsBusy(true);
+
+    try {
+      const result = await restoreDriveRestoreSafetyBackup();
+
+      Alert.alert(
+        "Recovery Complete",
+        `Your previous PaisaKeeper data has been recovered.\n\nNotifications: ${
+          result.notificationsRestored ? "Restored" : "Could not refresh"
+        }\n\nThe safety backup has been preserved.`
+      );
+    } catch (error) {
+      Alert.alert(
+        "Recovery Failed",
+        error instanceof Error ? error.message : "Unable to recover previous data."
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSafetyRecovery = () => {
+    Alert.alert(
+      "Recover Previous Data",
+      "This will replace your current PaisaKeeper data with the data saved before the previous Google Drive restore. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Recover",
+          style: "destructive",
+          onPress: () => void performSafetyRecovery()
         }
       ]
     );
@@ -301,6 +355,35 @@ export default function BackupScreen() {
             />
           )}
         </View>
+
+        {hasSafetyBackup && (
+          <View style={styles.card}>
+            <View style={styles.sectionHeading}>
+              <RotateCcw size={21} color={colors.primary} />
+              <Text style={styles.sectionTitle}>Safety Recovery</Text>
+            </View>
+
+            <Text style={styles.description}>
+              A local copy of your data was saved before the previous Google Drive restore.
+              You can use it to recover your earlier data.
+            </Text>
+
+            <View style={styles.recoveryButton}>
+              <Text
+                style={styles.recoveryButtonText}
+                onPress={handleSafetyRecovery}
+              >
+                {isBusy ? "Please wait..." : "Recover Previous Data"}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {isBusy && (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.primary} />
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -345,6 +428,21 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       height: 1,
       backgroundColor: colors.border,
       marginVertical: 14
+    },
+    recoveryButton: {
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 13,
+      alignItems: "center"
+    },
+    recoveryButtonText: {
+      color: "#FFFFFF",
+      fontSize: 14,
+      fontWeight: "700"
+    },
+    loading: {
+      paddingVertical: 12,
+      alignItems: "center"
     }
   });
 }
