@@ -1,4 +1,4 @@
-{
+﻿{
   "expo": {
     "name": "PaisaKeeper",
     "slug": "paisakeeper",
@@ -37,7 +37,8 @@
     "android": {
       "package": "com.paisakeeper.finance",
       "adaptiveIcon": {
-        "backgroundColor": "#101B3F"
+        "foregroundImage": "./assets/icons/icon.png",
+        "backgroundColor": "#FFFFFF"
       }
     },
     "web": {
