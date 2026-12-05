@@ -1,4 +1,4 @@
-
+﻿
 import React from "react";
 import {
   View,
@@ -20,7 +20,7 @@ import {
   Info,
   Tags,
   CircleHelp,
-  ChartNoAxesCombined, Bell
+  ChartNoAxesCombined, Bell, DatabaseBackup,
 } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { AppCard } from "@/components/common/AppCard";
@@ -153,6 +153,20 @@ export default function MoreScreen() {
             />
           </AppCard>
         </View>
+
+<View style={styles.section}>
+  <AppText size={15} variant="bold" style={styles.sectionTitle}>
+    Data & Backup
+  </AppText>
+  <AppCard padding={8}>
+    <MenuItem
+      icon={<DatabaseBackup size={19} color={colors.primary} />}
+      title="Backup & Restore"
+      subtitle="Protect and restore your financial data"
+      onPress={() => router.push("/backup")}
+    />
+  </AppCard>
+</View>
 
         <View style={styles.section}>
           <AppText size={15} variant="bold" style={styles.sectionTitle}>

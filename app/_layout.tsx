@@ -151,6 +151,7 @@ useEffect(() => {
             <Stack.Screen name="help/index" />
             <Stack.Screen name="about/index" />
             <Stack.Screen name="categories/index" />
+            <Stack.Screen name="backup/index" />
           </Stack>
         )}
       </SafeAreaProvider>
