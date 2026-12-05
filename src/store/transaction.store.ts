@@ -53,6 +53,7 @@ interface TransactionState {
   isHydrated: boolean;
   error: string | null;
   hydrate: () => Promise<void>;
+  reload: () => Promise<void>;
   addTransaction: (input: CreateTransactionInput) => Promise<Transaction>;
   updateTransaction: (
     id: string,
@@ -111,6 +112,12 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     })();
 
     return hydrationPromise;
+  },
+
+  reload: async () => {
+    await initializeDatabase();
+    const transactions = await transactionRepository.getAll();
+    set({ transactions, error: null });
   },
 
   addTransaction: async (input) => {

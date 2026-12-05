@@ -8,6 +8,7 @@ import {
 import { billReminderRepository } from "./bill-reminder.repository";
 import { notificationInboxRepository } from "./notification-inbox.repository";
 import type { InboxNotification } from "./notification-inbox.types";
+import { getDatabase } from "@/database/client";
 
 type ReminderNotification = {
   date: Date;
@@ -394,4 +395,52 @@ export async function cancelBillReminder(reminder: BillReminder): Promise<void> 
   await runWithReminderLock(reminder.id, () =>
     cancelBillReminderInternal(reminder)
   );
+}
+
+
+export async function rebuildBillReminderSchedules(
+  shouldSchedule: boolean
+): Promise<void> {
+  const [reminders, scheduled] = await Promise.all([
+    billReminderRepository.getAll(),
+    getScheduledNotifications()
+  ]);
+
+  const reminderIds = new Set(reminders.map((reminder) => reminder.id));
+
+  const oldIds = scheduled
+    .filter((request) => {
+      const data = parseNotificationData(request.content.data);
+
+      return data.type === "bill" ||
+        (data.reminderId !== undefined && reminderIds.has(data.reminderId));
+    })
+    .map((request) => request.identifier);
+
+  if (oldIds.length) {
+    await cancelNotifications(oldIds);
+    await notificationInboxRepository.cancelByNotificationIds(oldIds);
+  }
+
+  const db = await getDatabase();
+
+  await db.runAsync(
+    `UPDATE notification_inbox
+     SET status = 'cancelled'
+     WHERE type = 'bill' AND status = 'scheduled'`
+  );
+
+  for (const reminder of reminders) {
+    await runWithReminderLock(reminder.id, async () => {
+      const current = await billReminderRepository.getById(reminder.id);
+
+      if (!current) return;
+
+      if (shouldSchedule && current.isEnabled) {
+        await scheduleBillReminderInternal(current);
+      } else {
+        await cancelBillReminderInternal(current);
+      }
+    });
+  }
 }

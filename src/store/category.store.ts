@@ -14,6 +14,7 @@ interface CategoryState {
   isHydrated: boolean;
   error: string | null;
   hydrate: () => Promise<void>;
+  reload: () => Promise<void>;
   addCategory: (input: CreateCategoryInput) => Promise<Category>;
   updateCategory: (id: string, updates: UpdateCategoryInput) => Promise<void>;
   archiveCategory: (id: string) => Promise<void>;
@@ -99,6 +100,12 @@ export const useCategoryStore = create<CategoryState>((set, get) => ({
     })();
 
     return hydrationPromise;
+  },
+
+  reload: async () => {
+    await initializeDatabase();
+    const categories = await categoryRepository.getAll(true);
+    set({ categories, error: null });
   },
 
   addCategory: async (input) => {

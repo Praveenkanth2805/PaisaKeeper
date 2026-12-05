@@ -20,6 +20,7 @@ type AccountState = {
   isHydrated: boolean;
   error: string | null;
   hydrate: () => Promise<void>;
+  reload: () => Promise<void>;
   addAccount: (input: NewAccountInput) => Promise<void>;
   updateAccount: (id: string, updates: Partial<NewAccountInput>) => Promise<void>;
   archiveAccount: (id: string) => Promise<void>;
@@ -73,6 +74,12 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     })();
 
     return hydrationPromise;
+  },
+
+  reload: async () => {
+    await initializeDatabase();
+    const accounts = await accountRepository.getAll(true);
+    set({ accounts, error: null });
   },
 
   addAccount: async (input) => {
