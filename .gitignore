@@ -18,5 +18,10 @@ pnpm-debug.log*
 *.mobileprovision
 *.orig.*
 android/
+!modules/**/android/
+!modules/**/android/**
 ios/
 coverage/
+modules/**/android/build/
+modules/**/android/.gradle/
+modules/**/android/.cxx/
