@@ -3,8 +3,10 @@ package expo.modules.paisagoogledrive
 
 import android.accounts.Account
 import android.app.Activity
-import android.content.MutableContextWrapper
-import androidx.activity.result.ActivityResultLauncher
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.credentials.ClearCredentialStateRequest
@@ -19,59 +21,68 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import expo.modules.kotlin.activityresult.AppContextActivityResultContract
+import expo.modules.kotlin.activityresult.AppContextActivityResultLauncher
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.util.concurrent.CancellationException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import java.util.concurrent.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+
+private const val AUTHORIZATION_REQUEST = "google_drive_authorization"
+
+private class GoogleAuthorizationContract :
+  AppContextActivityResultContract<String, ActivityResult> {
+
+  private val delegate = ActivityResultContracts.StartIntentSenderForResult()
+  private var pendingIntent: PendingIntent? = null
+
+  fun prepare(intent: PendingIntent) {
+    pendingIntent = intent
+  }
+
+  override fun createIntent(context: Context, input: String): Intent {
+    if (input != AUTHORIZATION_REQUEST) {
+      throw IllegalArgumentException("Unknown Google authorization request.")
+    }
+
+    val intent = pendingIntent
+      ?: throw IllegalStateException("Google authorization request is unavailable.")
+
+    val request = IntentSenderRequest.Builder(intent.intentSender).build()
+
+    return delegate.createIntent(context, request)
+  }
+
+  override fun parseResult(
+    input: String,
+    resultCode: Int,
+    intent: Intent?
+  ): ActivityResult {
+    return delegate.parseResult(resultCode, intent)
+  }
+}
 
 class PaisaGoogleDrive : Module() {
   private val driveAppDataScope =
     Scope("https://www.googleapis.com/auth/drive.appdata")
 
-  private var authorizationLauncher:
-    ActivityResultLauncher<IntentSenderRequest>? = null
+  private var authorizationContract: GoogleAuthorizationContract? = null
 
-  private var authorizationContinuation:
-    CancellableContinuation<AuthorizationResult>? = null
+  private var authorizationLauncher:
+    AppContextActivityResultLauncher<String, ActivityResult>? = null
 
   override fun definition() = ModuleDefinition {
     Name("PaisaGoogleDrive")
 
     RegisterActivityContracts {
-      authorizationLauncher =
-        registerForActivityResult(
-          ActivityResultContracts.StartIntentSenderForResult()
-        ) { _, result ->
-          val continuation = authorizationContinuation
-          authorizationContinuation = null
-
-          if (continuation == null || !continuation.isActive) {
-            return@registerForActivityResult
-          }
-
-          if (result.resultCode != Activity.RESULT_OK || result.data == null) {
-            continuation.cancel(
-              CancellationException("Google Drive permission was cancelled.")
-            )
-            return@registerForActivityResult
-          }
-
-          try {
-            val authorizationResult =
-              Identity.getAuthorizationClient(appContext.applicationContext)
-                .getAuthorizationResultFromIntent(result.data)
-
-            continuation.resume(authorizationResult)
-          } catch (error: Exception) {
-            continuation.resumeWithException(error)
-          }
-        }
+      val contract = GoogleAuthorizationContract()
+      authorizationContract = contract
+      authorizationLauncher = registerForActivityResult(contract)
     }
 
     AsyncFunction("connect") Coroutine { webClientId: String ->
@@ -97,7 +108,7 @@ class PaisaGoogleDrive : Module() {
 
       val credentialResult = withContext(Dispatchers.Main) {
         credentialManager.getCredential(
-          context = MutableContextWrapper(activity),
+          context = activity,
           request = request
         )
       }
@@ -113,7 +124,6 @@ class PaisaGoogleDrive : Module() {
         GoogleIdTokenCredential.createFrom(credential.data)
 
       val email = googleCredential.id
-
       val authorizationResult = authorizeDriveAccess(activity)
 
       if (authorizationResult.accessToken.isNullOrBlank()) {
@@ -126,7 +136,7 @@ class PaisaGoogleDrive : Module() {
       )
     }
 
-    AsyncFunction("getAccessToken") Coroutine {
+    val getAccessTokenBlock: suspend () -> String = {
       val activity = withContext(Dispatchers.Main) {
         appContext.throwingActivity
       }
@@ -137,7 +147,9 @@ class PaisaGoogleDrive : Module() {
         ?: throw IllegalStateException("Google Drive access token is unavailable.")
     }
 
-    AsyncFunction("getAccessTokenSilently") Coroutine {
+    AsyncFunction("getAccessToken") Coroutine getAccessTokenBlock
+
+    val getAccessTokenSilentlyBlock: suspend () -> String = {
       val activity = withContext(Dispatchers.Main) {
         appContext.throwingActivity
       }
@@ -150,6 +162,8 @@ class PaisaGoogleDrive : Module() {
       result.accessToken
         ?: throw IllegalStateException("Google Drive access token is unavailable.")
     }
+
+    AsyncFunction("getAccessTokenSilently") Coroutine getAccessTokenSilentlyBlock
 
     AsyncFunction("disconnect") Coroutine { email: String ->
       if (email.isBlank()) {
@@ -201,27 +215,25 @@ class PaisaGoogleDrive : Module() {
     val pendingIntent = result.pendingIntent
       ?: throw IllegalStateException("Google authorization resolution is unavailable.")
 
-    return suspendCancellableCoroutine { continuation ->
-      authorizationContinuation = continuation
+    val contract = authorizationContract
+      ?: throw IllegalStateException("Google authorization contract is unavailable.")
 
-      continuation.invokeOnCancellation {
-        if (authorizationContinuation === continuation) {
-          authorizationContinuation = null
-        }
-      }
+    val launcher = authorizationLauncher
+      ?: throw IllegalStateException("Google authorization launcher is unavailable.")
 
-      try {
-        val launcher = authorizationLauncher
-          ?: throw IllegalStateException("Google authorization launcher is unavailable.")
+    contract.prepare(pendingIntent)
 
-        launcher.launch(
-          IntentSenderRequest.Builder(pendingIntent.intentSender).build()
-        )
-      } catch (error: Exception) {
-        authorizationContinuation = null
-        continuation.resumeWithException(error)
-      }
+    val activityResult = launcher.launch(AUTHORIZATION_REQUEST)
+
+    if (activityResult.resultCode != Activity.RESULT_OK) {
+      throw CancellationException("Google Drive permission was cancelled.")
     }
+
+    val responseIntent = activityResult.data
+      ?: throw IllegalStateException("Google authorization returned no result data.")
+
+    return Identity.getAuthorizationClient(activity)
+      .getAuthorizationResultFromIntent(responseIntent)
   }
 
   private suspend fun <T> Task<T>.awaitResult(): T =
