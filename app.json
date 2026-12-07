@@ -37,7 +37,7 @@
     "android": {
       "package": "com.paisakeeper.finance",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icons/icon.png",
+        "foregroundImage": ".assets/icons/paisakeeper-adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       }
     },
