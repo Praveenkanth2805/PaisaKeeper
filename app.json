@@ -1,4 +1,4 @@
-﻿{
+{
   "expo": {
     "name": "PaisaKeeper",
     "slug": "paisakeeper",
@@ -28,7 +28,8 @@
       "@react-native-community/datetimepicker",
       "expo-secure-store",
       "expo-web-browser",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-build-properties"
     ],
     "ios": {
       "supportsTablet": true,
@@ -59,6 +60,12 @@
         "projectId": "2dce5da7-583a-4833-be9c-994f17fbb910"
       }
     },
-    "owner": "praveenkanthdevelopers-team"
+    "owner": "praveenkanthdevelopers-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2dce5da7-583a-4833-be9c-994f17fbb910"
+    }
   }
 }

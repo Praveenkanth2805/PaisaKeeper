@@ -25,3 +25,4 @@ coverage/
 modules/**/android/build/
 modules/**/android/.gradle/
 modules/**/android/.cxx/
+*apk
