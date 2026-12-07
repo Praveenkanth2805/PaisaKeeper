@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -7,7 +6,12 @@ import {
   StyleSheet,
   View
 } from "react-native";
-import { AlertTriangle, Trash2 } from "lucide-react-native";
+import {
+  AlertTriangle,
+  CircleAlert,
+  CircleCheck,
+  Trash2
+} from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
 import { AppText } from "./AppText";
 import { AppButton } from "./AppButton";
@@ -21,8 +25,8 @@ type ConfirmModalProps = {
   cancelText?: string;
   showCancel?: boolean;
   confirmButtonVariant?: "primary" | "secondary" | "outline" | "danger";
-  variant?: "danger" | "warning";
-  icon?: "trash" | "warning";
+  variant?: "danger" | "warning" | "success" | "error";
+  icon?: "trash" | "warning" | "success" | "error";
   loading?: boolean;
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
@@ -72,7 +76,9 @@ export function ConfirmModal({
 
   const handleConfirm = async () => {
     if (busy || loading) return;
+
     setBusy(true);
+
     try {
       await onConfirm();
     } finally {
@@ -81,8 +87,20 @@ export function ConfirmModal({
   };
 
   const isLoading = busy || loading;
-  const Icon = icon === "warning" ? AlertTriangle : Trash2;
-  const iconColor = variant === "danger" ? colors.expense : colors.primary;
+
+  const Icon =
+    icon === "warning"
+      ? AlertTriangle
+      : icon === "success"
+        ? CircleCheck
+        : icon === "error"
+          ? CircleAlert
+          : Trash2;
+
+  const iconColor =
+    variant === "danger" || variant === "error"
+      ? colors.expense
+      : colors.primary;
 
   return (
     <Modal
@@ -101,6 +119,7 @@ export function ConfirmModal({
             if (!isLoading) onCancel();
           }}
         />
+
         <Animated.View
           style={[
             styles.container,
@@ -134,26 +153,33 @@ export function ConfirmModal({
           </AppText>
 
           <View style={styles.actions}>
-  {showCancel ? (
-    <View style={styles.actionButton}>
-      <AppButton
-        title={cancelText}
-        variant="outline"
-        disabled={isLoading}
-        onPress={onCancel}
-      />
-    </View>
-  ) : null}
-  <View style={showCancel ? styles.actionButton : styles.singleActionButton}>
-    <AppButton
-      title={confirmText}
-      variant={confirmButtonVariant}
-      loading={isLoading}
-      disabled={isLoading}
-      onPress={handleConfirm}
-    />
-  </View>
-</View>
+            {showCancel ? (
+              <View style={styles.actionButton}>
+                <AppButton
+                  title={cancelText}
+                  variant="outline"
+                  disabled={isLoading}
+                  onPress={onCancel}
+                />
+              </View>
+            ) : null}
+
+            <View
+              style={
+                showCancel
+                  ? styles.actionButton
+                  : styles.singleActionButton
+              }
+            >
+              <AppButton
+                title={confirmText}
+                variant={confirmButtonVariant}
+                loading={isLoading}
+                disabled={isLoading}
+                onPress={handleConfirm}
+              />
+            </View>
+          </View>
         </Animated.View>
       </View>
     </Modal>

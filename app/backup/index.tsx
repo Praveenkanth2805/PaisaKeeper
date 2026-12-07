@@ -1,8 +1,6 @@
-﻿
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +10,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Cloud, RotateCcw } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
 import {
   BackupActions,
   BackupReminderCard,
@@ -29,6 +28,21 @@ import {
 } from "@/features/backup/backup-restore.service";
 import type { DriveAppDataFile } from "@/features/backup/google-drive.service";
 
+type DialogVariant = "danger" | "warning" | "success" | "error";
+type DialogIcon = "trash" | "warning" | "success" | "error";
+
+type BackupDialog = {
+  title: string;
+  message: string;
+  confirmText: string;
+  cancelText?: string;
+  showCancel: boolean;
+  confirmButtonVariant: "primary" | "secondary" | "outline" | "danger";
+  variant: DialogVariant;
+  icon: DialogIcon;
+  onConfirm?: () => void | Promise<void>;
+};
+
 export default function BackupScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -42,6 +56,36 @@ export default function BackupScreen() {
   const [isBusy, setIsBusy] = useState(false);
   const [showWeeklyReminder, setShowWeeklyReminder] = useState(false);
   const [hasSafetyBackup, setHasSafetyBackup] = useState(false);
+  const [dialog, setDialog] = useState<BackupDialog | null>(null);
+
+  const showDialog = (config: BackupDialog) => {
+    setDialog(config);
+  };
+
+  const showNotice = (
+    title: string,
+    message: string,
+    type: "success" | "error" | "warning" = "success"
+  ) => {
+    showDialog({
+      title,
+      message,
+      confirmText: "OK",
+      showCancel: false,
+      confirmButtonVariant: "primary",
+      variant: type,
+      icon: type
+    });
+  };
+
+  const handleDialogConfirm = async () => {
+    const action = dialog?.onConfirm;
+    setDialog(null);
+
+    if (action) {
+      await action();
+    }
+  };
 
   const refreshDriveFiles = useCallback(async (email: string | null) => {
     if (!email) {
@@ -69,9 +113,10 @@ export default function BackupScreen() {
         await refreshDriveFiles(settings.googleAccountEmail);
       }
     } catch (error) {
-      Alert.alert(
+      showNotice(
         "Backup",
-        error instanceof Error ? error.message : "Unable to load backup details."
+        error instanceof Error ? error.message : "Unable to load backup details.",
+        "error"
       );
     } finally {
       setIsLoading(false);
@@ -99,14 +144,15 @@ export default function BackupScreen() {
       setAccountEmail(connection.email);
       await refreshDriveFiles(connection.email);
 
-      Alert.alert(
+      showNotice(
         "Google Account Connected",
         `Connected successfully with ${connection.email}.`
       );
     } catch (error) {
-      Alert.alert(
+      showNotice(
         "Connection Failed",
-        error instanceof Error ? error.message : "Unable to connect Google account."
+        error instanceof Error ? error.message : "Unable to connect Google account.",
+        "error"
       );
     } finally {
       setIsBusy(false);
@@ -114,36 +160,39 @@ export default function BackupScreen() {
   };
 
   const handleDisconnect = () => {
-    Alert.alert(
-      "Disconnect Google Account",
-      "Google Drive access will be revoked. Your existing cloud backup will remain in your Google account.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Disconnect",
-          style: "destructive",
-          onPress: () => {
-            void (async () => {
-              setIsBusy(true);
+    showDialog({
+      title: "Disconnect Google Account",
+      message:
+        "Google Drive access will be revoked. Your existing cloud backup will remain in your Google account.",
+      confirmText: "Disconnect",
+      cancelText: "Cancel",
+      showCancel: true,
+      confirmButtonVariant: "danger",
+      variant: "danger",
+      icon: "warning",
+      onConfirm: async () => {
+        setIsBusy(true);
 
-              try {
-                await googleAuthService.disconnect();
-                setAccountEmail(null);
-                setBackupFiles([]);
-                Alert.alert("Disconnected", "Google account disconnected.");
-              } catch (error) {
-                Alert.alert(
-                  "Disconnect Failed",
-                  error instanceof Error ? error.message : "Unable to disconnect account."
-                );
-              } finally {
-                setIsBusy(false);
-              }
-            })();
-          }
+        try {
+          await googleAuthService.disconnect();
+          setAccountEmail(null);
+          setBackupFiles([]);
+
+          showNotice(
+            "Disconnected",
+            "Google account disconnected successfully."
+          );
+        } catch (error) {
+          showNotice(
+            "Disconnect Failed",
+            error instanceof Error ? error.message : "Unable to disconnect account.",
+            "error"
+          );
+        } finally {
+          setIsBusy(false);
         }
-      ]
-    );
+      }
+    });
   };
 
   const handleBackupToggle = async (enabled: boolean): Promise<boolean> => {
@@ -155,7 +204,13 @@ export default function BackupScreen() {
       return true;
     } catch {
       setBackupEnabled(previousValue);
-      Alert.alert("Error", "Unable to save backup preference.");
+
+      showNotice(
+        "Unable to Update",
+        "Unable to save backup preference.",
+        "error"
+      );
+
       return false;
     }
   };
@@ -180,14 +235,15 @@ export default function BackupScreen() {
       setLastBackupAt(result.createdAt);
       await refreshDriveFiles(accountEmail);
 
-      Alert.alert(
+      showNotice(
         "Backup Complete",
         "Your PaisaKeeper data was backed up to Google Drive."
       );
     } catch (error) {
-      Alert.alert(
+      showNotice(
         "Backup Failed",
-        error instanceof Error ? error.message : "Unable to create Google Drive backup."
+        error instanceof Error ? error.message : "Unable to create Google Drive backup.",
+        "error"
       );
     } finally {
       setIsBusy(false);
@@ -219,7 +275,7 @@ export default function BackupScreen() {
 
       setHasSafetyBackup(true);
 
-      Alert.alert(
+      showNotice(
         "Restore Complete",
         `Your PaisaKeeper data has been restored.\n\nA local safety backup was created.\n\nNotifications: ${
           result.notificationsRestored ? "Restored" : "Could not refresh"
@@ -227,13 +283,15 @@ export default function BackupScreen() {
       );
     } catch (error) {
       const settings = await backupSettingsService.get().catch(() => null);
+
       setHasSafetyBackup(
         Boolean(settings?.driveRestoreSafetyBackupUri)
       );
 
-      Alert.alert(
+      showNotice(
         "Restore Failed",
-        error instanceof Error ? error.message : "Unable to restore Google Drive backup."
+        error instanceof Error ? error.message : "Unable to restore Google Drive backup.",
+        "error"
       );
     } finally {
       setIsBusy(false);
@@ -245,18 +303,18 @@ export default function BackupScreen() {
 
     if (!latestBackup) return;
 
-    Alert.alert(
-      "Restore from Google Drive",
-      "This will replace your current PaisaKeeper data with the selected cloud backup. A local safety backup will be created first. Continue?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Restore",
-          style: "destructive",
-          onPress: () => void performRestore(latestBackup)
-        }
-      ]
-    );
+    showDialog({
+      title: "Restore from Google Drive",
+      message:
+        "This will replace your current PaisaKeeper data with the selected cloud backup. A local safety backup will be created first. Continue?",
+      confirmText: "Restore",
+      cancelText: "Cancel",
+      showCancel: true,
+      confirmButtonVariant: "danger",
+      variant: "warning",
+      icon: "warning",
+      onConfirm: () => performRestore(latestBackup)
+    });
   };
 
   const performSafetyRecovery = async () => {
@@ -267,16 +325,17 @@ export default function BackupScreen() {
     try {
       const result = await restoreDriveRestoreSafetyBackup();
 
-      Alert.alert(
+      showNotice(
         "Recovery Complete",
         `Your previous PaisaKeeper data has been recovered.\n\nNotifications: ${
           result.notificationsRestored ? "Restored" : "Could not refresh"
         }\n\nThe safety backup has been preserved.`
       );
     } catch (error) {
-      Alert.alert(
+      showNotice(
         "Recovery Failed",
-        error instanceof Error ? error.message : "Unable to recover previous data."
+        error instanceof Error ? error.message : "Unable to recover previous data.",
+        "error"
       );
     } finally {
       setIsBusy(false);
@@ -284,18 +343,18 @@ export default function BackupScreen() {
   };
 
   const handleSafetyRecovery = () => {
-    Alert.alert(
-      "Recover Previous Data",
-      "This will replace your current PaisaKeeper data with the data saved before the previous Google Drive restore. Continue?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Recover",
-          style: "destructive",
-          onPress: () => void performSafetyRecovery()
-        }
-      ]
-    );
+    showDialog({
+      title: "Recover Previous Data",
+      message:
+        "This will replace your current PaisaKeeper data with the data saved before the previous Google Drive restore. Continue?",
+      confirmText: "Recover",
+      cancelText: "Cancel",
+      showCancel: true,
+      confirmButtonVariant: "danger",
+      variant: "warning",
+      icon: "warning",
+      onConfirm: performSafetyRecovery
+    });
   };
 
   return (
@@ -385,6 +444,20 @@ export default function BackupScreen() {
           </View>
         )}
       </ScrollView>
+
+      <ConfirmModal
+        visible={Boolean(dialog)}
+        title={dialog?.title ?? ""}
+        message={dialog?.message ?? ""}
+        confirmText={dialog?.confirmText ?? "OK"}
+        cancelText={dialog?.cancelText ?? "Cancel"}
+        showCancel={dialog?.showCancel ?? false}
+        confirmButtonVariant={dialog?.confirmButtonVariant ?? "primary"}
+        variant={dialog?.variant ?? "success"}
+        icon={dialog?.icon ?? "success"}
+        onConfirm={handleDialogConfirm}
+        onCancel={() => setDialog(null)}
+      />
     </SafeAreaView>
   );
 }
