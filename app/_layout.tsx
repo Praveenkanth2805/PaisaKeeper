@@ -1,15 +1,17 @@
 ﻿
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, ActivityIndicator, AppState, Platform } from "react-native";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import * as Updates from "expo-updates";
+import * as Notifications from "expo-notifications";
 import { AppText } from "@/components/common/AppText";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useAccountStore } from "@/store/account.store";
 import { useTransactionStore } from "@/store/transaction.store";
-import * as Notifications from "expo-notifications";
 import { notificationInboxRepository } from "@/features/notifications/notification-inbox.repository";
 import { refreshBillReminderSchedules } from "@/features/notifications/bill-reminder.utils";
 import { backupSettingsService } from "@/features/backup/backup-settings.service";
@@ -19,6 +21,18 @@ export default function RootLayout() {
   const { colors, isDark } = useTheme();
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [updateRestartError, setUpdateRestartError] = useState(false);
+
+  const hasPromptedForUpdate = useRef(false);
+  const hasStartedUpdateCheck = useRef(false);
+
+  const {
+    isUpdatePending,
+    isChecking,
+    isDownloading,
+    lastCheckForUpdateTimeSinceRestart
+  } = Updates.useUpdates();
 
   useEffect(() => {
     let mounted = true;
@@ -46,6 +60,65 @@ export default function RootLayout() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      !isReady ||
+      Platform.OS === "web" ||
+      !Updates.isEnabled ||
+      isUpdatePending ||
+      isChecking ||
+      isDownloading ||
+      lastCheckForUpdateTimeSinceRestart ||
+      hasStartedUpdateCheck.current
+    ) {
+      return;
+    }
+
+    hasStartedUpdateCheck.current = true;
+
+    async function checkForUpdates() {
+      try {
+        const check = await Updates.checkForUpdateAsync();
+
+        if (!check.isAvailable) return;
+
+        const result = await Updates.fetchUpdateAsync();
+
+        if (result.isNew && !hasPromptedForUpdate.current) {
+          hasPromptedForUpdate.current = true;
+          setShowUpdateModal(true);
+        }
+      } catch {
+        // Update checks should never interrupt normal app usage.
+      }
+    }
+
+    void checkForUpdates();
+  }, [
+    isReady,
+    isUpdatePending,
+    isChecking,
+    isDownloading,
+    lastCheckForUpdateTimeSinceRestart
+  ]);
+
+  useEffect(() => {
+    if (!isReady || !isUpdatePending || hasPromptedForUpdate.current) return;
+
+    hasPromptedForUpdate.current = true;
+    setShowUpdateModal(true);
+  }, [isReady, isUpdatePending]);
+
+  async function restartForUpdate() {
+    setUpdateRestartError(false);
+
+    try {
+      await Updates.reloadAsync();
+    } catch {
+      setUpdateRestartError(true);
+    }
+  }
 
   useEffect(() => {
     if (!isReady || Platform.OS === "web") return;
@@ -136,6 +209,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style={isDark ? "light" : "dark"} />
+
         {!isReady ? (
           <View
             style={{
@@ -186,6 +260,26 @@ export default function RootLayout() {
             <Stack.Screen name="backup/index" />
           </Stack>
         )}
+
+        <ConfirmModal
+          visible={isReady && showUpdateModal}
+          title="Update ready"
+          message={
+            updateRestartError
+              ? "Unable to restart PaisaKeeper. Please try again."
+              : "A new version of PaisaKeeper has been downloaded. Restart the app to apply the latest improvements."
+          }
+          confirmText="Restart now"
+          cancelText="Later"
+          confirmButtonVariant="primary"
+          variant="success"
+          icon="success"
+          onConfirm={restartForUpdate}
+          onCancel={() => {
+            setShowUpdateModal(false);
+            setUpdateRestartError(false);
+          }}
+        />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
