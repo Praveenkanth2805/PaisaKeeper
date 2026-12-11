@@ -4,11 +4,12 @@ import {
   ScrollView,
   StyleSheet,
   Pressable,
-  RefreshControl
+  RefreshControl,
+  Image, 
 } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Bell, Plus, Wallet, ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react-native";
+import { Bell, Plus, ArrowDownLeft, Wallet , ChevronLeft, ChevronRight } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { IconButton } from "@/components/common/IconButton";
 import { BalanceCard } from "@/components/dashboard/BalanceCard";
@@ -58,9 +59,7 @@ export default function DashboardScreen() {
       >
         <View style={styles.header}>
           <View style={styles.brand}>
-            <View style={[styles.brandIcon, { backgroundColor: colors.primarySoft }]}>
-              <Wallet color={colors.primary} size={20} />
-            </View>
+            <Image source={require("../../assets/icons/notification.png")} style={styles.brandIcon} resizeMode="contain" />
             <View style={styles.greeting}>
               <AppText size={12} color={colors.textSecondary}>
                 Welcome back
@@ -230,9 +229,6 @@ const styles = StyleSheet.create({
   brandIcon: {
     width: 43,
     height: 43,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center"
   },
   greeting: {
     gap: 3

@@ -3,10 +3,11 @@ import {
   View,
   ScrollView,
   StyleSheet,
-  Pressable
+  Pressable,
+  Image
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Wallet, ShieldCheck, Smartphone } from "lucide-react-native";
+import { ShieldCheck, Smartphone } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { AppCard } from "@/components/common/AppCard";
 import { useTheme } from "@/hooks/useTheme";
@@ -30,9 +31,7 @@ export default function AboutScreen() {
         contentContainerStyle={styles.content}
       >
         <View style={styles.hero}>
-          <View style={[styles.logo, { backgroundColor: colors.primarySoft }]}>
-            <Wallet size={38} color={colors.primary} />
-          </View>
+          <Image source={require("../../assets/icons/notification.png")} style={styles.logo} resizeMode="contain" />
           <AppText size={25} variant="bold">PaisaKeeper</AppText>
           <AppText size={13} color={colors.textSecondary}>
             Your Money. Your Control.
@@ -123,9 +122,6 @@ const styles = StyleSheet.create({
   logo: {
     width: 82,
     height: 82,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
     marginBottom: 8
   },
   version: {
