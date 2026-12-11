@@ -69,7 +69,7 @@ export default function AboutScreen() {
         <AppCard padding={16} style={styles.infoCard}>
           <AppText size={15} variant="bold">About the app</AppText>
           <AppText size={13} color={colors.textSecondary} style={styles.description}>
-            PaisaKeeper is a personal finance tracker designed to help you manage your income, expenses, budgets, savings goals and bill reminders in one place.
+            PaisaKeeper helps you take control of your money with a simple way to record transactions, manage budgets, track savings goals and stay on top of bill reminders. Understand your spending and make more informed financial decisions.
           </AppText>
         </AppCard>
 
@@ -158,7 +158,7 @@ export default function AboutScreen() {
             <View style={styles.featureText}>
               <AppText size={13} variant="semibold">Local data storage</AppText>
               <AppText size={12} color={colors.textSecondary}>
-                Your financial records are stored locally on your device.
+                Your financial records are stored locally on your device. You remain in control of your personal finance data.
               </AppText>
             </View>
           </View>
@@ -172,7 +172,7 @@ export default function AboutScreen() {
             <View style={styles.featureText}>
               <AppText size={13} variant="semibold">No cloud synchronisation</AppText>
               <AppText size={12} color={colors.textSecondary}>
-                Your records are not currently synchronised to a cloud account. Uninstalling the app or clearing its data may remove locally stored records.
+                Your financial records are stored locally on your device. You can securely back up and restore your data using Google Drive whenever needed. PaisaKeeper does not automatically sync your records across devices. Without a backup, uninstalling the app or clearing its data may permanently remove your records.
               </AppText>
             </View>
           </View>
@@ -180,7 +180,7 @@ export default function AboutScreen() {
 
         <View style={styles.footer}>
           <AppText size={12} color={colors.textSecondary}>
-            Made with care.
+            Made with care, for better money management.
           </AppText>
           <AppText
             size={11}

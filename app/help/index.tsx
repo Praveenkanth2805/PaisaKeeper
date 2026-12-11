@@ -13,36 +13,50 @@ import { AppCard } from "@/components/common/AppCard";
 import { useTheme } from "@/hooks/useTheme";
 import { AppHeader } from "@/components/common/AppHeader";
 
+
 const faqs = [
   {
     question: "How do I add a transaction?",
-    answer: "Open the Transactions tab and tap Add Transaction. Choose Income, Expense or Transfer, enter the details and save."
+    answer: "Go to the Transactions section and tap Add Transaction. Select Income, Expense or Transfer, enter the amount and required details, then save your transaction."
   },
   {
-    question: "How do budgets work?",
-    answer: "Create a budget by setting a spending limit and selecting a category. You can track your spending against that limit in the Budgets section."
+    question: "How can I edit or delete a transaction?",
+    answer: "Open your transaction list and select the transaction you want to manage. Use the available edit or delete option to update or remove the record."
   },
   {
-    question: "How can I track my savings?",
-    answer: "Create a savings goal, enter its target amount and add contributions as you save. Your progress will be displayed in the Savings section."
+    question: "How do I create a budget?",
+    answer: "Open Budgets, tap Add and choose a category with your spending limit. PaisaKeeper tracks your expenses against that limit so you can monitor your spending."
+  },
+  {
+    question: "How do I track my savings goals?",
+    answer: "Open Savings Goals and create a goal with a name and target amount. Add contributions whenever you save money to track your progress and remaining amount."
   },
   {
     question: "How do bill reminders work?",
-    answer: "Create a reminder with the bill name, amount, due date and repeat frequency. Enable notifications to receive scheduled reminders."
+    answer: "Create a reminder with the bill details and choose its schedule. Depending on the selected frequency, PaisaKeeper can remind you about upcoming payments through notifications."
   },
   {
     question: "Why am I not receiving notifications?",
-    answer: "Check that notification permission is enabled for PaisaKeeper in your device settings. Battery restrictions and device notification settings may also affect delivery."
+    answer: "Make sure notifications are allowed for PaisaKeeper in your device settings. Also check battery restrictions and notification settings that may prevent scheduled reminders from appearing."
   },
   {
     question: "Where is my financial data stored?",
-    answer: "Your financial records are stored locally on your device using SQLite. PaisaKeeper does not currently provide cloud synchronisation. Clearing app data or uninstalling the app may permanently remove your records."
+    answer: "Your financial records are stored locally on your device using SQLite. PaisaKeeper does not automatically sync your data across devices, but you can use Google Drive Backup to securely protect your records."
   },
   {
-    question: "Can I change the app appearance?",
-    answer: "Open Profile, then Settings to choose Light, Dark or System theme."
+    question: "How can I back up or restore my data?",
+    answer: "Open the backup and restore section in PaisaKeeper to back up your financial data to Google Drive. You can restore your records from a previously created backup when needed. Keep your backup password safe, as it is required to protect and recover your backup."
+  },
+  {
+    question: "Can I change the app theme?",
+    answer: "Open Profile and go to Settings. Choose Light, Dark or System to change the app's appearance."
+  },
+  {
+    question: "Will my data remain if I uninstall the app?",
+    answer: "Uninstalling the app or clearing its data may permanently remove locally stored records. Create and verify a backup before uninstalling or resetting your device."
   }
 ];
+
 
 export default function HelpScreen() {
   const { colors } = useTheme();
