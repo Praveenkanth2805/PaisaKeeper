@@ -18,6 +18,8 @@ import { useAccountStore } from "@/store/account.store";
 import type { Account } from "@/types/account.types";
 import { ConfirmModal } from "@/components/common/ConfirmModal";
 import { MoreVertical, X, RotateCcw, Trash2 } from "lucide-react-native"; 
+import { useTheme } from "@/hooks/useTheme";
+import type { useThemeStore } from "@/store/theme.store";
 
 const ACCOUNT_TYPES: { label: string; value: Account["type"]; color: string; icon: string }[] = [
   { label: "Cash", value: "cash", color: "#16A34A", icon: "wallet" },
@@ -36,6 +38,8 @@ const formatMoney = (paise: number) =>
   }).format(paise / 100);
 
 export default function AccountsScreen() {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
   const accounts = useAccountStore((state) => state.accounts);
   const isLoading = useAccountStore((state) => state.isLoading);
   const hydrate = useAccountStore((state) => state.hydrate);
@@ -240,7 +244,7 @@ const handleRestore = async (account: Account) => {
   if (isLoading && !accounts.length) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -296,7 +300,7 @@ const handleRestore = async (account: Account) => {
                 hitSlop={10}
                 style={styles.moreButton}
               >
-                <MoreVertical size={20} color="#64748B" />
+                <MoreVertical size={20} color={colors.textSecondary} />
               </Pressable>
             </View>
           ))
@@ -335,7 +339,7 @@ const handleRestore = async (account: Account) => {
             style={styles.restoreButton}
             onPress={() => handleRestore(account)}
           >
-            <RotateCcw size={13} color="#2456C5" />
+            <RotateCcw size={13} color={colors.primary} />
             <Text style={styles.restoreButtonText}>Restore</Text>
           </Pressable>
 
@@ -343,7 +347,7 @@ const handleRestore = async (account: Account) => {
             style={styles.deleteButton}
             onPress={() => confirmDelete(account)}
           >
-            <Trash2 size={13} color="#DC2626" />
+            <Trash2 size={13} color={colors.expense} />
             <Text style={styles.deleteButtonText}>Delete</Text>
           </Pressable>
         </View>
@@ -427,7 +431,7 @@ const handleRestore = async (account: Account) => {
     setNameError("");
   }}
   placeholder="e.g. Personal Savings"
-  placeholderTextColor="#94A3B8"
+  placeholderTextColor={colors.textMuted}
   style={[styles.input, nameError ? styles.inputError : null]}
   maxLength={40}
 />
@@ -441,7 +445,7 @@ const handleRestore = async (account: Account) => {
       onChangeText={(value) => { const cleaned = value.replace(/[^\d.]/g, ""); const firstDot = cleaned.indexOf("."); const normalized = firstDot === -1 ? cleaned : cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, ""); setOpeningBalance(normalized); setBalanceError(""); }}
       onBlur={() => { const value = openingBalance.trim(); if (value && /^\d+(\.\d*)?$/.test(value)) setOpeningBalance(Number(value).toFixed(2)); }}
       placeholder="0.00"
-      placeholderTextColor="#94A3B8"
+      placeholderTextColor={colors.textMuted}
       keyboardType="decimal-pad"
       style={[styles.input, balanceError ? styles.inputError : null]}
     />
@@ -454,7 +458,7 @@ const handleRestore = async (account: Account) => {
                 value={institution}
                 onChangeText={setInstitution}
                 placeholder="e.g. SBI"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textMuted}
                 style={styles.input}
                 maxLength={50}
               />
@@ -464,7 +468,7 @@ const handleRestore = async (account: Account) => {
                 value={lastFour}
                 onChangeText={(value) => setLastFour(value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="1234"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
                 maxLength={4}
                 style={styles.input}
@@ -567,144 +571,69 @@ const handleRestore = async (account: Account) => {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#F5F7FB" },
+
+const createStyles = (colors: ReturnType<typeof useThemeStore.getState>["colors"]) =>
+  StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingTop: 56, paddingBottom: 40 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#F5F7FB" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
   totalCard: { backgroundColor: "#14213D", borderRadius: 22, padding: 22, marginBottom: 28 },
   totalLabel: { color: "#B8C5DC", fontSize: 11, fontWeight: "700", letterSpacing: 1 },
   totalAmount: { color: "#FFFFFF", fontSize: 30, fontWeight: "800", marginTop: 10 },
   totalHint: { color: "#B8C5DC", fontSize: 12, marginTop: 8 },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
-  sectionTitle: { color: "#0F172A", fontSize: 18, fontWeight: "800" },
-  sectionSubtitle: { color: "#64748B", fontSize: 12, marginTop: 4 },
-  addButton: { backgroundColor: "#E7EEFF", paddingHorizontal: 15, paddingVertical: 9, borderRadius: 12 },
-  addButtonText: { color: "#2456C5", fontSize: 13, fontWeight: "700" },
-  emptyCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 24, alignItems: "center" },
-  emptyTitle: { color: "#0F172A", fontSize: 16, fontWeight: "700" },
-  emptyText: { color: "#64748B", fontSize: 13, marginTop: 6, textAlign: "center" },
-  accountCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 12, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: "#EDF1F7" },
+  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: "800" },
+  sectionSubtitle: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
+  addButton: { backgroundColor: colors.primarySoft, paddingHorizontal: 15, paddingVertical: 9, borderRadius: 12 },
+  addButtonText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+  emptyCard: { backgroundColor: colors.surface, borderRadius: 18, padding: 24, alignItems: "center" },
+  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  emptyText: { color: colors.textSecondary, fontSize: 13, marginTop: 6, textAlign: "center" },
+  accountCard: { backgroundColor: colors.surface, borderRadius: 18, padding: 16, marginBottom: 12, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.border },
   accountIcon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   iconDot: { width: 13, height: 13, borderRadius: 7 },
   accountInfo: { flex: 1, marginLeft: 13 },
-  accountName: { color: "#0F172A", fontSize: 14, fontWeight: "700" },
-  accountMeta: { color: "#64748B", fontSize: 11, marginTop: 4 },
-  accountBalance: { color: "#0F172A", fontSize: 15, fontWeight: "800", marginTop: 7 },
+  accountName: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  accountMeta: { color: colors.textSecondary, fontSize: 11, marginTop: 4 },
+  accountBalance: { color: colors.text, fontSize: 15, fontWeight: "800", marginTop: 7 },
   moreButton: { paddingHorizontal: 8, paddingVertical: 10 },
-  moreButtonText: { color: "#64748B", fontSize: 17, fontWeight: "800" },
+  moreButtonText: { color: colors.textSecondary, fontSize: 17, fontWeight: "800" },
   modalOverlay: { flex: 1, justifyContent: "flex-end" },
-  modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.45)" },
-  modalCard: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 12, paddingHorizontal: 20, paddingBottom: Platform.OS === "ios" ? 30 : 12, maxHeight: "90%", flexShrink: 1 },
-  modalHandle: { width: 42, height: 5, borderRadius: 3, backgroundColor: "#CBD5E1", alignSelf: "center", marginBottom: 18 },
+  modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  modalCard: { backgroundColor: colors.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 12, paddingHorizontal: 20, paddingBottom: Platform.OS === "ios" ? 30 : 12, maxHeight: "90%", flexShrink: 1 },
+  modalHandle: { width: 42, height: 5, borderRadius: 3, backgroundColor: colors.border, alignSelf: "center", marginBottom: 18 },
   modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
-  modalTitle: { color: "#0F172A", fontSize: 20, fontWeight: "800" },
-  modalSubtitle: { color: "#64748B", fontSize: 12, marginTop: 4 },
-  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
-  closeButtonText: { color: "#64748B", fontSize: 15, fontWeight: "700" },
+  modalTitle: { color: colors.text, fontSize: 20, fontWeight: "800" },
+  modalSubtitle: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
+  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surfaceSecondary, alignItems: "center", justifyContent: "center" },
+  closeButtonText: { color: colors.textSecondary, fontSize: 15, fontWeight: "700" },
   formScroll: { flexGrow: 0, flexShrink: 1 },
   formContent: { paddingBottom: 12 },
-  fieldLabel: { color: "#334155", fontSize: 12, fontWeight: "700", marginBottom: 7, marginTop: 12 },
+  fieldLabel: { color: colors.text, fontSize: 12, fontWeight: "700", marginBottom: 7, marginTop: 12 },
   typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  typeButton: { borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 },
-  typeButtonActive: { backgroundColor: "#E7EEFF", borderColor: "#2563EB" },
-  typeButtonText: { color: "#64748B", fontSize: 12, fontWeight: "600" },
-  typeButtonTextActive: { color: "#2456C5" },
-  input: { backgroundColor: "#F8FAFC", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12, color: "#0F172A", fontSize: 14 },
-  saveButton: { backgroundColor: "#2456C5", borderRadius: 13, alignItems: "center", justifyContent: "center", paddingVertical: 14, marginTop: 20 },
+  typeButton: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 },
+  typeButtonActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  typeButtonText: { color: colors.textSecondary, fontSize: 12, fontWeight: "600" },
+  typeButtonTextActive: { color: colors.primary, fontSize: 12, fontWeight: "600" },
+  input: { backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12, color: colors.text, fontSize: 14 },
+  inputError: { borderColor: colors.expense },
+  errorText: { color: colors.expense, fontSize: 12, marginTop: -4 },
+  saveButton: { backgroundColor: colors.primary, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingVertical: 14, marginTop: 20 },
   disabledButton: { opacity: 0.6 },
-  saveButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
-  archivedSection: {
-  marginTop: 28,
-  marginBottom: 20,
-},
-archivedActions: {
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 8,
-},
-restoreButton: {
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 6,
-  backgroundColor: "#E7EEFF",
-  paddingHorizontal: 12,
-  paddingVertical: 8,
-  borderRadius: 9,
-},
-restoreButtonText: {
-  color: "#2456C5",
-  fontSize: 11,
-  fontWeight: "700",
-},
-deleteButton: {
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 6,
-  backgroundColor: "#FEE2E2",
-  paddingHorizontal: 12,
-  paddingVertical: 8,
-  borderRadius: 9,
-},
-deleteButtonText: {
-  color: "#DC2626",
-  fontSize: 11,
-  fontWeight: "700",
-},
-menuOverlay: {
-  flex: 1,
-  justifyContent: "flex-end",
-},
-menuBackdrop: {
-  ...StyleSheet.absoluteFill,
-  backgroundColor: "rgba(15, 23, 42, 0.45)",
-},
-menuCard: {
-  backgroundColor: "#FFFFFF",
-  borderTopLeftRadius: 24,
-  borderTopRightRadius: 24,
-  padding: 20,
-  paddingBottom: Platform.OS === "ios" ? 32 : 24,
-},
-menuTitle: {
-  color: "#0F172A",
-  fontSize: 16,
-  fontWeight: "700",
-  marginBottom: 12,
-},
-menuAction: {
-  paddingVertical: 15,
-  borderBottomWidth: 1,
-  borderBottomColor: "#EDF1F7",
-},
-menuActionText: {
-  color: "#0F172A",
-  fontSize: 14,
-  fontWeight: "600",
-},
-menuDangerText: {
-  color: "#DC2626",
-  fontSize: 14,
-  fontWeight: "600",
-},
-menuCancel: {
-  marginTop: 12,
-  paddingVertical: 14,
-  alignItems: "center",
-  backgroundColor: "#F1F5F9",
-  borderRadius: 12,
-},
-menuCancelText: {
-  color: "#475569",
-  fontSize: 14,
-  fontWeight: "600",
-},
-inputError: {
-  borderColor: "#DC2626",
-},
-errorText: {
-  color: "#DC2626",
-  fontSize: 12,
-  marginTop: -4,
-},
-
+  saveButtonText: { color: colors.white, fontSize: 14, fontWeight: "700" },
+  archivedSection: { marginTop: 28, marginBottom: 20 },
+  archivedActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  restoreButton: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primarySoft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9 },
+  restoreButtonText: { color: colors.primary, fontSize: 11, fontWeight: "700" },
+  deleteButton: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.expenseSoft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9 },
+  deleteButtonText: { color: colors.expense, fontSize: 11, fontWeight: "700" },
+  menuOverlay: { flex: 1, justifyContent: "flex-end" },
+  menuBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  menuCard: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: Platform.OS === "ios" ? 32 : 24 },
+  menuTitle: { color: colors.text, fontSize: 16, fontWeight: "700", marginBottom: 12 },
+  menuAction: { paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border },
+  menuActionText: { color: colors.text, fontSize: 14, fontWeight: "600" },
+  menuDangerText: { color: colors.expense, fontSize: 14, fontWeight: "600" },
+  menuCancel: { marginTop: 12, paddingVertical: 14, alignItems: "center", backgroundColor: colors.surfaceSecondary, borderRadius: 12 },
+  menuCancelText: { color: colors.textSecondary, fontSize: 14, fontWeight: "600" },
 });

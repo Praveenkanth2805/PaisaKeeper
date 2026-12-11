@@ -1,4 +1,4 @@
-
+﻿
 import { AppHeader } from "@/components/common/AppHeader";
 import { X } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,8 +21,12 @@ import {
   type SavingsGoal
 } from "@/features/finance/finance.repository";
 import { formatCurrency, rupeesToPaise } from "@/utils/currency";
+import { useTheme } from "@/hooks/useTheme";
+import type { useThemeStore } from "@/store/theme.store";
 
 export default function SavingsScreen() {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
@@ -260,42 +264,43 @@ export default function SavingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#F5F7FB" },
-  container: { padding: 20, paddingBottom: 40, backgroundColor: "#F5F7FB", flexGrow: 1 },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
-  sectionHeading: { flex: 1 },
-  sectionTitle: { fontSize: 18, fontWeight: "700", color: "#111827" },
-  sectionSubtitle: { fontSize: 12, color: "#6B7280", marginTop: 4 },
-  addButton: { backgroundColor: "#E7EEFF", paddingHorizontal: 15, paddingVertical: 9, borderRadius: 12 },
-  addButtonText: { color: "#2456C5", fontSize: 13, fontWeight: "700" },
-  loader: { marginTop: 30 },
-  card: { backgroundColor: "#FFFFFF", padding: 16, borderRadius: 18, marginBottom: 14 },
-  emptyCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 24, alignItems: "center" },
-  emptyTitle: { color: "#111827", fontSize: 16, fontWeight: "700" },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  goalName: { fontSize: 16, fontWeight: "700", color: "#111827", flex: 1 },
-  amount: { color: "#374151", marginTop: 12, marginBottom: 10, fontWeight: "600" },
-  track: { height: 9, borderRadius: 9, backgroundColor: "#E5E7EB", overflow: "hidden" },
-  progress: { height: 9, borderRadius: 9, backgroundColor: "#16A34A" },
-  muted: { color: "#6B7280", marginTop: 9, fontSize: 12 },
-  delete: { color: "#DC2626", fontWeight: "600", fontSize: 13 },
-  input: { backgroundColor: "#F3F4F6", borderRadius: 12, padding: 13, color: "#111827", fontSize: 14 },
-  inputSpacing: { marginTop: 12 },
-  secondaryButton: { backgroundColor: "#E8F0FF", padding: 12, borderRadius: 12, alignItems: "center", marginTop: 10 },
-  secondaryButtonText: { color: "#1D4ED8", fontWeight: "700" },
-  completed: { color: "#15803D", fontWeight: "700", marginTop: 12 },
-  modalOverlay: { flex: 1, justifyContent: "flex-end" },
-  modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.45)" },
-  modalCard: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
-  modalHandle: { width: 40, height: 4, borderRadius: 4, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 18 },
-  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  modalTitle: { color: "#111827", fontSize: 20, fontWeight: "800" },
-  modalSubtitle: { color: "#6B7280", fontSize: 12, marginTop: 4 },
-  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
-  closeButtonText: { color: "#64748B", fontSize: 15, fontWeight: "700" },
-  label: { fontSize: 13, color: "#374151", fontWeight: "600", marginBottom: 8, marginTop: 12 },
-  primaryButton: { backgroundColor: "#2563EB", padding: 14, borderRadius: 12, alignItems: "center", marginTop: 20 },
-  primaryButtonText: { color: "#FFFFFF", fontWeight: "700" },
-  disabledButton: { opacity: 0.6 }
-});
+const createStyles = (colors: ReturnType<typeof useThemeStore.getState>["colors"]) =>
+  StyleSheet.create({
+    safeArea: { flex: 1, backgroundColor: colors.background },
+    container: { padding: 20, paddingBottom: 40, backgroundColor: colors.background, flexGrow: 1 },
+    sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+    sectionHeading: { flex: 1 },
+    sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text },
+    sectionSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 4 },
+    addButton: { backgroundColor: colors.primarySoft, paddingHorizontal: 15, paddingVertical: 9, borderRadius: 12 },
+    addButtonText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+    loader: { marginTop: 30 },
+    card: { backgroundColor: colors.surface, padding: 16, borderRadius: 18, marginBottom: 14 },
+    emptyCard: { backgroundColor: colors.surface, borderRadius: 18, padding: 24, alignItems: "center" },
+    emptyTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
+    row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    goalName: { fontSize: 16, fontWeight: "700", color: colors.text, flex: 1 },
+    amount: { color: colors.text, marginTop: 12, marginBottom: 10, fontWeight: "600" },
+    track: { height: 9, borderRadius: 9, backgroundColor: colors.surfaceSecondary, overflow: "hidden" },
+    progress: { height: 9, borderRadius: 9, backgroundColor: colors.income },
+    muted: { color: colors.textSecondary, marginTop: 9, fontSize: 12 },
+    delete: { color: colors.expense, fontWeight: "600", fontSize: 13 },
+    input: { backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, color: colors.text, fontSize: 14 },
+    inputSpacing: { marginTop: 12 },
+    secondaryButton: { backgroundColor: colors.primarySoft, padding: 12, borderRadius: 12, alignItems: "center", marginTop: 10 },
+    secondaryButtonText: { color: colors.primary, fontWeight: "700" },
+    completed: { color: colors.income, fontWeight: "700", marginTop: 12 },
+    modalOverlay: { flex: 1, justifyContent: "flex-end" },
+    modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+    modalCard: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
+    modalHandle: { width: 40, height: 4, borderRadius: 4, backgroundColor: colors.border, alignSelf: "center", marginBottom: 18 },
+    modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
+    modalTitle: { color: colors.text, fontSize: 20, fontWeight: "800" },
+    modalSubtitle: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
+    closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surfaceSecondary, alignItems: "center", justifyContent: "center" },
+    closeButtonText: { color: colors.textSecondary, fontSize: 15, fontWeight: "700" },
+    label: { fontSize: 13, color: colors.text, fontWeight: "600", marginBottom: 8, marginTop: 12 },
+    primaryButton: { backgroundColor: colors.primary, padding: 14, borderRadius: 12, alignItems: "center", marginTop: 20 },
+    primaryButtonText: { color: colors.white, fontWeight: "700" },
+    disabledButton: { opacity: 0.6 }
+  });

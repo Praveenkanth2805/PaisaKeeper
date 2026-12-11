@@ -21,6 +21,8 @@ import { financeRepository, type Budget } from "@/features/finance/finance.repos
 import { formatCurrency, rupeesToPaise } from "@/utils/currency";
 import { EXPENSE_CATEGORIES } from "@/constants/categories";
 import { evaluateBudgetAlerts } from "@/features/notifications/budget-alert.service";
+import { useTheme } from "@/hooks/useTheme";
+import type { useThemeStore } from "@/store/theme.store";
 
 function getLocalMonthKey(date: Date): string {
   const year = date.getFullYear();
@@ -37,6 +39,8 @@ const formatMonth = (month: string) =>
   });
 
 export default function BudgetsScreen() {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
@@ -167,7 +171,7 @@ export default function BudgetsScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator size="large" color="#2563EB" style={styles.loader} />
+          <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
         ) : budgets.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No budgets yet</Text>
@@ -199,7 +203,7 @@ export default function BudgetsScreen() {
                       styles.progress,
                       {
                         width: `${Math.min(percent, 100)}%`,
-                        backgroundColor: ratio > 1 ? "#DC2626" : "#16A34A"
+                        backgroundColor: ratio > 1 ? colors.expense : colors.income
                       }
                     ]}
                   />
@@ -230,7 +234,7 @@ export default function BudgetsScreen() {
                 <Text style={styles.modalSubtitle}>{formatMonth(currentMonth)}</Text>
               </View>
               <Pressable style={styles.closeButton} onPress={closeForm} disabled={saving} hitSlop={8}>
-                <X size={18} color="#64748B" />
+                <X size={18} color={colors.textSecondary} />
               </Pressable>
             </View>
 
@@ -269,7 +273,7 @@ export default function BudgetsScreen() {
                 onChangeText={setAmount}
                 keyboardType="decimal-pad"
                 placeholder="0.00"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textMuted}
                 style={styles.input}
                 editable={!saving}
                 maxLength={12}
@@ -308,47 +312,49 @@ export default function BudgetsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#F5F7FB" },
-  container: { padding: 20, paddingBottom: 40, backgroundColor: "#F5F7FB", flexGrow: 1 },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
-  sectionHeading: { flex: 1 },
-  sectionTitle: { fontSize: 18, fontWeight: "700", color: "#111827" },
-  sectionSubtitle: { fontSize: 12, color: "#6B7280", marginTop: 4 },
-  addButton: { backgroundColor: "#E7EEFF", paddingHorizontal: 15, paddingVertical: 9, borderRadius: 12 },
-  addButtonText: { color: "#2456C5", fontSize: 13, fontWeight: "700" },
-  loader: { marginTop: 30 },
-  card: { backgroundColor: "#FFFFFF", padding: 16, borderRadius: 18, marginBottom: 14 },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  itemInfo: { flex: 1 },
-  itemTitle: { fontSize: 16, fontWeight: "700", color: "#111827" },
-  amount: { color: "#374151", marginTop: 12, marginBottom: 10, fontWeight: "600" },
-  track: { height: 9, borderRadius: 9, backgroundColor: "#E5E7EB", overflow: "hidden" },
-  progress: { height: 9, borderRadius: 9 },
-  muted: { color: "#6B7280", marginTop: 6, fontSize: 12 },
-  delete: { color: "#DC2626", fontWeight: "600", fontSize: 13 },
-  warning: { color: "#DC2626", fontSize: 12, fontWeight: "600", marginTop: 8 },
-  emptyCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 24, alignItems: "center" },
-  emptyTitle: { color: "#111827", fontSize: 16, fontWeight: "700" },
-  modalOverlay: { flex: 1, justifyContent: "flex-end" },
-  modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.45)" },
-  modalCard: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, maxHeight: "85%" },
-  modalHandle: { width: 40, height: 4, borderRadius: 4, backgroundColor: "#D1D5DB", alignSelf: "center", marginBottom: 18 },
-  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  modalTitle: { color: "#111827", fontSize: 20, fontWeight: "800" },
-  modalSubtitle: { color: "#6B7280", fontSize: 12, marginTop: 4 },
-  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" },
-  closeButtonText: { color: "#64748B", fontSize: 15, fontWeight: "700" },
-  label: { fontSize: 13, color: "#374151", fontWeight: "600", marginBottom: 9, marginTop: 12 },
-  categoryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  categoryButton: { borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 10, paddingHorizontal: 11, paddingVertical: 10 },
-  categoryButtonActive: { backgroundColor: "#E7EEFF", borderColor: "#2563EB" },
-  categoryButtonDisabled: { backgroundColor: "#F3F4F6", borderColor: "#E5E7EB" },
-  categoryText: { color: "#475569", fontSize: 12, fontWeight: "600" },
-  categoryTextActive: { color: "#2456C5" },
-  disabledText: { color: "#9CA3AF" },
-  input: { backgroundColor: "#F3F4F6", borderRadius: 12, padding: 13, color: "#111827", fontSize: 15 },
-  primaryButton: { backgroundColor: "#2563EB", padding: 14, borderRadius: 12, alignItems: "center", marginTop: 20 },
-  primaryButtonText: { color: "#FFFFFF", fontWeight: "700" },
-  disabledButton: { opacity: 0.6 }
-});
+
+const createStyles = (colors: ReturnType<typeof useThemeStore.getState>["colors"]) =>
+  StyleSheet.create({
+    safeArea: { flex: 1, backgroundColor: colors.background },
+    container: { padding: 20, paddingBottom: 40, backgroundColor: colors.background, flexGrow: 1 },
+    sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+    sectionHeading: { flex: 1 },
+    sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text },
+    sectionSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 4 },
+    addButton: { backgroundColor: colors.primarySoft, paddingHorizontal: 15, paddingVertical: 9, borderRadius: 12 },
+    addButtonText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+    loader: { marginTop: 30 },
+    card: { backgroundColor: colors.surface, padding: 16, borderRadius: 18, marginBottom: 14 },
+    row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    itemInfo: { flex: 1 },
+    itemTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
+    amount: { color: colors.text, marginTop: 12, marginBottom: 10, fontWeight: "600" },
+    track: { height: 9, borderRadius: 9, backgroundColor: colors.surfaceSecondary, overflow: "hidden" },
+    progress: { height: 9, borderRadius: 9 },
+    muted: { color: colors.textSecondary, marginTop: 6, fontSize: 12 },
+    delete: { color: colors.expense, fontWeight: "600", fontSize: 13 },
+    warning: { color: colors.expense, fontSize: 12, fontWeight: "600", marginTop: 8 },
+    emptyCard: { backgroundColor: colors.surface, borderRadius: 18, padding: 24, alignItems: "center" },
+    emptyTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
+    modalOverlay: { flex: 1, justifyContent: "flex-end" },
+    modalBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+    modalCard: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, maxHeight: "85%" },
+    modalHandle: { width: 40, height: 4, borderRadius: 4, backgroundColor: colors.border, alignSelf: "center", marginBottom: 18 },
+    modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
+    modalTitle: { color: colors.text, fontSize: 20, fontWeight: "800" },
+    modalSubtitle: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
+    closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surfaceSecondary, alignItems: "center", justifyContent: "center" },
+    closeButtonText: { color: colors.textSecondary, fontSize: 15, fontWeight: "700" },
+    label: { fontSize: 13, color: colors.text, fontWeight: "600", marginBottom: 9, marginTop: 12 },
+    categoryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    categoryButton: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 10 },
+    categoryButtonActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+    categoryButtonDisabled: { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
+    categoryText: { color: colors.textSecondary, fontSize: 12, fontWeight: "600" },
+    categoryTextActive: { color: colors.primary },
+    disabledText: { color: colors.textMuted },
+    input: { backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, color: colors.text, fontSize: 15 },
+    primaryButton: { backgroundColor: colors.primary, padding: 14, borderRadius: 12, alignItems: "center", marginTop: 20 },
+    primaryButtonText: { color: colors.white, fontWeight: "700" },
+    disabledButton: { opacity: 0.6 }
+  });
