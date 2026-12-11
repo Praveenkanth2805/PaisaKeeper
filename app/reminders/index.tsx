@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  Alert, Modal, Platform, ScrollView, StyleSheet, Text,
+  Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text,
   TextInput, TouchableOpacity, View
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -514,7 +514,7 @@ async function addReminder() {
   if (!saving) setFormVisible(false);
 }}
       >
-        <View style={styles.formBackdrop}>
+        <KeyboardAvoidingView style={styles.formBackdrop} behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <View style={styles.formSheet}>
             <View style={styles.sheetHandle} />
             <View style={styles.formHeader}>
@@ -741,7 +741,7 @@ async function addReminder() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal
