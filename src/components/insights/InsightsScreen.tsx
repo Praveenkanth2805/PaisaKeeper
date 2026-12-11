@@ -8,7 +8,19 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  Archive,
+  BriefcaseBusiness,
+  Car,
   ChartNoAxesCombined,
+  CircleEllipsis,
+  Clapperboard,
+  Gift,
+  GraduationCap,
+  HeartPulse,
+  Receipt,
+  ShoppingBag,
+  Store,
+  Utensils,
   TrendingUp,
   TrendingDown,
   Wallet,
@@ -21,8 +33,23 @@ import { AppCard } from "@/components/common/AppCard";
 import { LoadingView } from "@/components/common/LoadingView";
 import { useTheme } from "@/hooks/useTheme";
 import { useTransactionStore } from "@/store/transaction.store";
-import { EXPENSE_CATEGORIES } from "@/constants/categories";
+import { useCategoryStore } from "@/store/category.store";
 import { formatCurrency } from "@/utils/currency";
+
+const categoryIcons = {
+  utensils: Utensils,
+  car: Car,
+  "shopping-bag": ShoppingBag,
+  receipt: Receipt,
+  "heart-pulse": HeartPulse,
+  "graduation-cap": GraduationCap,
+  clapperboard: Clapperboard,
+  "circle-ellipsis": CircleEllipsis,
+  "briefcase-business": BriefcaseBusiness,
+  store: Store,
+  "chart-no-axes-combined": ChartNoAxesCombined,
+  gift: Gift
+};
 
 type MonthlyData = {
   label: string;
@@ -32,16 +59,31 @@ type MonthlyData = {
 
 export default function InsightsScreen() {
   const { colors } = useTheme();
+
   const transactions = useTransactionStore((state) => state.transactions);
-  const isLoading = useTransactionStore((state) => state.isLoading);
-  const isHydrated = useTransactionStore((state) => state.isHydrated);
-  const hydrate = useTransactionStore((state) => state.hydrate);
+  const isTransactionsLoading = useTransactionStore((state) => state.isLoading);
+  const isTransactionsHydrated = useTransactionStore((state) => state.isHydrated);
+  const hydrateTransactions = useTransactionStore((state) => state.hydrate);
+
+  const categories = useCategoryStore((state) => state.categories);
+  const isCategoriesLoading = useCategoryStore((state) => state.isLoading);
+  const isCategoriesHydrated = useCategoryStore((state) => state.isHydrated);
+  const hydrateCategories = useCategoryStore((state) => state.hydrate);
 
   useEffect(() => {
-    if (!isHydrated) {
-      hydrate().catch(() => {});
+    if (!isTransactionsHydrated) {
+      void hydrateTransactions().catch(() => {});
     }
-  }, [isHydrated, hydrate]);
+
+    if (!isCategoriesHydrated) {
+      void hydrateCategories().catch(() => {});
+    }
+  }, [
+    isTransactionsHydrated,
+    isCategoriesHydrated,
+    hydrateTransactions,
+    hydrateCategories
+  ]);
 
   const analytics = useMemo(() => {
     const activeTransactions = transactions.filter(
@@ -54,6 +96,7 @@ export default function InsightsScreen() {
 
     const currentMonthTransactions = activeTransactions.filter((item) => {
       const date = new Date(item.transactionDate);
+
       return (
         !Number.isNaN(date.getTime()) &&
         date.getMonth() === currentMonth &&
@@ -74,21 +117,38 @@ export default function InsightsScreen() {
       ? (savings / income) * 100
       : 0;
 
-    const categoryTotals = EXPENSE_CATEGORIES.map((category) => {
-      const amount = currentMonthTransactions
-        .filter(
-          (item) =>
-            item.type === "expense" &&
-            item.categoryId === category.id
-        )
-        .reduce((total, item) => total + item.amount, 0);
+    const categoryAmounts = new Map<string, number>();
 
-      return {
-        ...category,
-        amount
-      };
-    })
-      .filter((item) => item.amount > 0)
+currentMonthTransactions
+  .filter((item) => item.type === "expense" && item.categoryId !== null)
+  .forEach((item) => {
+    const categoryId = item.categoryId;
+    if (!categoryId) return;
+
+    categoryAmounts.set(
+      categoryId,
+      (categoryAmounts.get(categoryId) ?? 0) + item.amount
+    );
+  });
+
+    const categoryMap = new Map(
+      categories
+        .filter((category) => category.type === "expense")
+        .map((category) => [category.id, category])
+    );
+
+    const categoryTotals = Array.from(categoryAmounts.entries())
+      .map(([categoryId, amount]) => {
+        const category = categoryMap.get(categoryId);
+
+        return {
+          id: categoryId,
+          name: category?.name ?? "Deleted category",
+          icon: category?.icon ?? "circle-ellipsis",
+          color: category?.color ?? colors.textSecondary,
+          amount
+        };
+      })
       .sort((a, b) => b.amount - a.amount);
 
     const monthlyTrend: MonthlyData[] = [];
@@ -100,6 +160,7 @@ export default function InsightsScreen() {
 
       const monthTransactions = activeTransactions.filter((item) => {
         const transactionDate = new Date(item.transactionDate);
+
         return (
           !Number.isNaN(transactionDate.getTime()) &&
           transactionDate.getMonth() === month &&
@@ -139,7 +200,7 @@ export default function InsightsScreen() {
       totalExpense,
       transactionCount: currentMonthTransactions.length
     };
-  }, [transactions]);
+  }, [transactions, categories, colors.textSecondary]);
 
   const maxMonthlyValue = Math.max(
     ...analytics.monthlyTrend.flatMap((item) => [
@@ -154,7 +215,19 @@ export default function InsightsScreen() {
     year: "numeric"
   });
 
-  if (!isHydrated && isLoading) {
+  const isLoading =
+    (!isTransactionsHydrated && isTransactionsLoading) ||
+    (!isCategoriesHydrated && isCategoriesLoading);
+
+  const handleRefresh = () => {
+    void hydrateTransactions().catch(() => {});
+    void hydrateCategories().catch(() => {});
+  };
+
+  if (
+    (!isTransactionsHydrated && isTransactionsLoading) ||
+    (!isCategoriesHydrated && isCategoriesLoading)
+  ) {
     return <LoadingView />;
   }
 
@@ -169,7 +242,7 @@ export default function InsightsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isLoading}
-            onRefresh={() => hydrate().catch(() => {})}
+            onRefresh={handleRefresh}
             tintColor={colors.primary}
           />
         }
@@ -187,10 +260,7 @@ export default function InsightsScreen() {
             styles.headerIcon,
             { backgroundColor: colors.primarySoft }
           ]}>
-            <ChartNoAxesCombined
-              size={23}
-              color={colors.primary}
-            />
+            <ChartNoAxesCombined size={23} color={colors.primary} />
           </View>
         </View>
 
@@ -239,6 +309,7 @@ export default function InsightsScreen() {
               {formatCurrency(analytics.income, { compact: true })}
             </AppText>
           </AppCard>
+
           <AppCard style={styles.summaryCard}>
             <View style={[
               styles.summaryIcon,
@@ -265,10 +336,7 @@ export default function InsightsScreen() {
                 Last 6 months
               </AppText>
             </View>
-            <ChartNoAxesCombined
-              size={19}
-              color={colors.primary}
-            />
+            <ChartNoAxesCombined size={19} color={colors.primary} />
           </View>
 
           <View style={styles.legend}>
@@ -358,18 +426,19 @@ export default function InsightsScreen() {
                 ? (category.amount / analytics.expense) * 100
                 : 0;
 
+              const Icon =
+                categoryIcons[category.icon as keyof typeof categoryIcons] ??
+                CircleEllipsis;
+
               return (
                 <View key={category.id} style={styles.categoryItem}>
                   <View style={styles.categoryTop}>
                     <View style={styles.categoryName}>
                       <View style={[
                         styles.categoryIcon,
-                        { backgroundColor: category.color + "20" }
+                        { backgroundColor: `${category.color}20` }
                       ]}>
-                        <View style={[
-                          styles.categoryDot,
-                          { backgroundColor: category.color }
-                        ]} />
+                        <Icon size={17} color={category.color} />
                       </View>
                       <AppText size={13} variant="semibold">
                         {category.name}
@@ -406,6 +475,7 @@ export default function InsightsScreen() {
           <AppText size={16} variant="bold">
             All-time overview
           </AppText>
+
           <View style={styles.overviewRow}>
             <View style={styles.overviewIcon}>
               <TrendingUp size={18} color={colors.income} />
@@ -419,6 +489,7 @@ export default function InsightsScreen() {
               </AppText>
             </View>
           </View>
+
           <View style={styles.overviewRow}>
             <View style={styles.overviewIcon}>
               <TrendingDown size={18} color={colors.expense} />
@@ -432,6 +503,7 @@ export default function InsightsScreen() {
               </AppText>
             </View>
           </View>
+
           <View style={styles.overviewRow}>
             <View style={styles.overviewIcon}>
               <Wallet size={18} color={colors.primary} />
@@ -598,11 +670,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center"
   },
-  categoryDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5
-  },
   categoryAmount: {
     alignItems: "flex-end",
     gap: 2
@@ -642,4 +709,3 @@ const styles = StyleSheet.create({
     paddingTop: 3
   }
 });
-
