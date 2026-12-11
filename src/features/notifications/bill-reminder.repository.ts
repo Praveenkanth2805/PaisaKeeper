@@ -1,21 +1,56 @@
-
 import { getDatabase } from "@/database/client";
 import type { BillReminder, CreateBillReminderInput } from "./bill-reminder.types";
+
+type ReminderRow = Omit<
+  BillReminder,
+  "selectedDates" | "selectedWeekdays" | "selectedMonthDays"
+> & {
+  selectedDates: string | null;
+  selectedWeekdays: string | null;
+  selectedMonthDays: string | null;
+};
+
+function parseArray<T>(value: string | null): T[] {
+  if (!value) return [];
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed as T[] : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapReminder(row: ReminderRow): BillReminder {
+  return {
+    ...row,
+    selectedDates: parseArray<string>(row.selectedDates),
+    selectedWeekdays: parseArray<number>(row.selectedWeekdays),
+    selectedMonthDays: parseArray<number>(row.selectedMonthDays),
+    isEnabled: Boolean(row.isEnabled)
+  };
+}
 
 export const billReminderRepository = {
   async getAll(): Promise<BillReminder[]> {
     const db = await getDatabase();
-    return db.getAllAsync<BillReminder>(
-      "SELECT * FROM bill_reminders WHERE deletedAt IS NULL ORDER BY dueDate ASC"
+    const rows = await db.getAllAsync<ReminderRow>(
+      `SELECT * FROM bill_reminders
+       WHERE deletedAt IS NULL
+       ORDER BY COALESCE(dueDate, '9999-12-31') ASC`
     );
+
+    return rows.map(mapReminder);
   },
 
   async getById(id: string): Promise<BillReminder | null> {
     const db = await getDatabase();
-    return db.getFirstAsync<BillReminder>(
+    const row = await db.getFirstAsync<ReminderRow>(
       "SELECT * FROM bill_reminders WHERE id = ? AND deletedAt IS NULL",
       [id]
     );
+
+    return row ? mapReminder(row) : null;
   },
 
   async create(input: CreateBillReminderInput): Promise<string> {
@@ -26,9 +61,10 @@ export const billReminderRepository = {
     await db.runAsync(
       `INSERT INTO bill_reminders (
         id, title, amount, dueDate, reminderTime, remindBeforeDays,
-        repeatFrequency, isEnabled, scheduledNotificationId,
-        lastNotifiedAt, createdAt, updatedAt, deletedAt, version, syncStatus
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?, NULL, 1, 'pending')`,
+        repeatFrequency, selectedDates, selectedWeekdays, selectedMonthDays,
+        isEnabled, scheduledNotificationId, lastNotifiedAt,
+        createdAt, updatedAt, deletedAt, version, syncStatus
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?, NULL, 1, 'pending')`,
       [
         id,
         input.title.trim(),
@@ -37,6 +73,9 @@ export const billReminderRepository = {
         input.reminderTime,
         input.remindBeforeDays,
         input.repeatFrequency,
+        JSON.stringify(input.selectedDates ?? []),
+        JSON.stringify(input.selectedWeekdays ?? []),
+        JSON.stringify(input.selectedMonthDays ?? []),
         now,
         now
       ]
@@ -47,10 +86,12 @@ export const billReminderRepository = {
 
   async update(id: string, input: CreateBillReminderInput): Promise<void> {
     const db = await getDatabase();
+
     await db.runAsync(
       `UPDATE bill_reminders
        SET title = ?, amount = ?, dueDate = ?, reminderTime = ?,
            remindBeforeDays = ?, repeatFrequency = ?,
+           selectedDates = ?, selectedWeekdays = ?, selectedMonthDays = ?,
            updatedAt = ?, version = version + 1, syncStatus = 'pending'
        WHERE id = ? AND deletedAt IS NULL`,
       [
@@ -60,6 +101,9 @@ export const billReminderRepository = {
         input.reminderTime,
         input.remindBeforeDays,
         input.repeatFrequency,
+        JSON.stringify(input.selectedDates ?? []),
+        JSON.stringify(input.selectedWeekdays ?? []),
+        JSON.stringify(input.selectedMonthDays ?? []),
         new Date().toISOString(),
         id
       ]
@@ -85,6 +129,7 @@ export const billReminderRepository = {
   async delete(id: string): Promise<void> {
     const db = await getDatabase();
     const now = new Date().toISOString();
+
     await db.runAsync(
       "UPDATE bill_reminders SET deletedAt = ?, updatedAt = ?, isEnabled = 0 WHERE id = ?",
       [now, now, id]

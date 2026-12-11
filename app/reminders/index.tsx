@@ -32,7 +32,8 @@ type ReminderFormErrors = {
 };
 
 const frequencies: { label: string; value: RepeatFrequency }[] = [
-  { label: "Once", value: "once" },
+  { label: "One-time", value: "once" },
+  { label: "Multiple dates", value: "multiple" },
   { label: "Daily", value: "daily" },
   { label: "Weekly", value: "weekly" },
   { label: "Monthly", value: "monthly" },
@@ -84,6 +85,9 @@ export default function RemindersScreen() {
   const [time, setTime] = useState(() => formatTime(new Date()));
   const [beforeDays, setBeforeDays] = useState("0");
   const [frequency, setFrequency] = useState<RepeatFrequency>("once");
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([]);
+  const [selectedMonthDays, setSelectedMonthDays] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -118,6 +122,9 @@ export default function RemindersScreen() {
     setTime(formatTime(new Date()));
     setBeforeDays("0");
     setFrequency("once");
+    setSelectedDates([]);
+    setSelectedWeekdays([]);
+    setSelectedMonthDays([]);
     setFormVisible(true);
     setErrors({});
     setFeedback(null);
@@ -127,10 +134,13 @@ export default function RemindersScreen() {
     setEditingReminder(item);
     setTitle(item.title);
     setAmount((item.amount / 100).toString());
-    setDueDate(item.dueDate);
+    setDueDate(item.dueDate ?? formatDate(new Date()));
     setTime(item.reminderTime);
     setBeforeDays(String(item.remindBeforeDays));
     setFrequency(item.repeatFrequency);
+    setSelectedDates(item.selectedDates);
+    setSelectedWeekdays(item.selectedWeekdays);
+    setSelectedMonthDays(item.selectedMonthDays);
     setErrors({});
     setFeedback(null);
     setFormVisible(true);
@@ -146,36 +156,48 @@ export default function RemindersScreen() {
     if (selectedDate) {
       setPickerValue(selectedDate);
 
-      const nextDueDate =
+      if (pickerMode === "date" && frequency === "multiple") {
+        const date = formatDate(selectedDate);
+        setSelectedDates(previous =>
+          previous.includes(date)
+            ? previous
+            : [...previous, date].sort()
+        );
+      } else if (pickerMode === "date") {
+        setDueDate(formatDate(selectedDate));
+      } else {
+        setTime(formatTime(selectedDate));
+      }
+
+      const nextDate =
         pickerMode === "date" ? formatDate(selectedDate) : dueDate;
       const nextTime =
         pickerMode === "time" ? formatTime(selectedDate) : time;
 
-      if (pickerMode === "date") {
-        setDueDate(nextDueDate);
-      } else {
-        setTime(nextTime);
-      }
-
-      const selectedDateTime = parseDate(nextDueDate, nextTime);
+      const selectedDateTime = parseDate(nextDate, nextTime);
       const isPastOrCurrent = selectedDateTime.getTime() <= Date.now();
 
-      setErrors((previous) => ({
-        ...previous,
-        dueDate: isPastOrCurrent ? "Choose a future date." : undefined,
-        time: isPastOrCurrent ? "Choose a future time." : undefined
-      }));
+      if (frequency !== "multiple") {
+        setErrors(previous => ({
+          ...previous,
+          dueDate: isPastOrCurrent && pickerMode === "date"
+            ? "Choose a future date."
+            : undefined,
+          time: isPastOrCurrent && pickerMode === "time"
+            ? "Choose a future time."
+            : undefined
+        }));
+      }
     }
 
     if (Platform.OS !== "ios") setPickerVisible(false);
   }
-
 async function addReminder() {
   const nextErrors: ReminderFormErrors = {};
   const value = Number(amount);
-  const supportsAdvance = frequency === "once" ||
-    frequency === "monthly" ||
-    frequency === "yearly";
+
+  const supportsDueDate = frequency === "once" || frequency === "yearly";
+  const supportsAdvance = ["once", "multiple", "monthly", "yearly"].includes(frequency);
   const days = supportsAdvance ? Number(beforeDays) : 0;
   const parsedDueDate = parseDate(dueDate, time);
 
@@ -189,25 +211,39 @@ async function addReminder() {
     nextErrors.amount = "Amount is too large.";
   }
 
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
-    Number.isNaN(parsedDueDate.getTime()) ||
-    formatDate(parsedDueDate) !== dueDate
-  ) {
-    nextErrors.dueDate = "Choose a valid due date.";
+  if (supportsDueDate) {
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
+      Number.isNaN(parsedDueDate.getTime()) ||
+      formatDate(parsedDueDate) !== dueDate
+    ) {
+      nextErrors.dueDate = "Choose a valid due date.";
+    } else if (parsedDueDate.getTime() <= Date.now()) {
+      nextErrors.dueDate = "Choose a future date and time.";
+    }
+  }
+
+  if (frequency === "multiple") {
+    if (selectedDates.length === 0) {
+      nextErrors.dueDate = "Select at least one date.";
+    } else if (selectedDates.some(date => {
+      const dateTime = parseDate(date, time);
+      return Number.isNaN(dateTime.getTime()) || dateTime.getTime() <= Date.now();
+    })) {
+      nextErrors.dueDate = "All selected dates must be in the future.";
+    }
+  }
+
+  if (frequency === "weekly" && selectedWeekdays.length === 0) {
+    nextErrors.dueDate = "Select at least one weekday.";
+  }
+
+  if (frequency === "monthly" && selectedMonthDays.length === 0) {
+    nextErrors.dueDate = "Select at least one day of the month.";
   }
 
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
     nextErrors.time = "Choose a valid reminder time.";
-  }
-
-  if (
-    !nextErrors.dueDate &&
-    !nextErrors.time &&
-    parsedDueDate.getTime() <= Date.now()
-  ) {
-    nextErrors.dueDate = "Choose a future date.";
-    nextErrors.time = "Choose a future time.";
   }
 
   if (
@@ -233,10 +269,13 @@ async function addReminder() {
     const input = {
       title: title.trim(),
       amount: Math.round(value * 100),
-      dueDate,
+      dueDate: supportsDueDate ? dueDate : null,
       reminderTime: time,
       remindBeforeDays: days,
-      repeatFrequency: frequency
+      repeatFrequency: frequency,
+      selectedDates: frequency === "multiple" ? selectedDates : [],
+      selectedWeekdays: frequency === "weekly" ? selectedWeekdays : [],
+      selectedMonthDays: frequency === "monthly" ? selectedMonthDays : []
     };
 
     const currentEditing = editingReminder;
@@ -430,7 +469,7 @@ async function addReminder() {
                     <Text style={styles.amountText}>
                       ₹{(item.amount / 100).toFixed(2)}
                     </Text>
-                    <Text style={styles.muted}>Due: {formatDisplayDate(item.dueDate)}</Text>
+                    <Text style={styles.muted}>Due: {(item.dueDate ? formatDisplayDate(item.dueDate) : 'No fixed due date')}</Text>
                     <Text style={styles.muted}>
                       {formatDisplayTime(item.reminderTime)} · {item.repeatFrequency}
                     </Text>
@@ -563,21 +602,113 @@ async function addReminder() {
 </TouchableOpacity>
               <FormError message={errors.time} style={styles.errorText} />
 
-{(frequency === "once" || frequency === "monthly" || frequency === "yearly") && (
+{(frequency === "once" || frequency === "yearly") && (
   <>
-    <Text style={styles.label}>Remind before (days)</Text>
-    <TextInput
-      value={beforeDays}
-      onChangeText={(value) => {
-        setBeforeDays(value);
-        clearError("beforeDays");
-      }}
-      placeholder="0"
-      placeholderTextColor={colors.textMuted}
-      keyboardType="number-pad"
-      style={[styles.input, errors.beforeDays && styles.inputError]}
-    />
-    <FormError message={errors.beforeDays} style={styles.errorText} />
+    <Text style={styles.label}>Due date</Text>
+    <TouchableOpacity
+      onPress={() => openPicker("date")}
+      style={[styles.pickerButton, errors.dueDate && styles.inputError]}
+    >
+      <Text style={styles.pickerText}>{formatDisplayDate(dueDate)}</Text>
+      <View style={styles.pickerHint}>
+        <Text style={styles.pickerHintText}>Choose date</Text>
+        <CalendarDays size={16} color={colors.primary} />
+      </View>
+    </TouchableOpacity>
+    <FormError message={errors.dueDate} style={styles.errorText} />
+  </>
+)}
+
+{frequency === "multiple" && (
+  <>
+    <Text style={styles.label}>Select dates</Text>
+    <TouchableOpacity
+      onPress={() => openPicker("date")}
+      style={[styles.pickerButton, errors.dueDate && styles.inputError]}
+    >
+      <Text style={styles.pickerText}>Add a calendar date</Text>
+      <View style={styles.pickerHint}>
+        <Text style={styles.pickerHintText}>Add date</Text>
+        <Plus size={16} color={colors.primary} />
+      </View>
+    </TouchableOpacity>
+
+    <View style={styles.frequencyRow}>
+      {selectedDates.map(date => (
+        <TouchableOpacity
+          key={date}
+          onPress={() => setSelectedDates(previous =>
+            previous.filter(item => item !== date)
+          )}
+          style={styles.frequency}
+        >
+          <Text style={styles.frequencyText}>
+            {formatDisplayDate(date)}  ×
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+    <FormError message={errors.dueDate} style={styles.errorText} />
+  </>
+)}
+
+{frequency === "weekly" && (
+  <>
+    <Text style={styles.label}>Select weekdays</Text>
+    <View style={styles.frequencyRow}>
+      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) => (
+        <TouchableOpacity
+          key={day}
+          onPress={() => setSelectedWeekdays(previous =>
+            previous.includes(index)
+              ? previous.filter(item => item !== index)
+              : [...previous, index].sort()
+          )}
+          style={[
+            styles.frequency,
+            selectedWeekdays.includes(index) && styles.frequencySelected
+          ]}
+        >
+          <Text style={[
+            styles.frequencyText,
+            selectedWeekdays.includes(index) && styles.frequencyTextSelected
+          ]}>
+            {day}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+    <FormError message={errors.dueDate} style={styles.errorText} />
+  </>
+)}
+
+{frequency === "monthly" && (
+  <>
+    <Text style={styles.label}>Select days of each month</Text>
+    <View style={styles.frequencyRow}>
+      {Array.from({ length: 31 }, (_, index) => index + 1).map(day => (
+        <TouchableOpacity
+          key={day}
+          onPress={() => setSelectedMonthDays(previous =>
+            previous.includes(day)
+              ? previous.filter(item => item !== day)
+              : [...previous, day].sort((a, b) => a - b)
+          )}
+          style={[
+            styles.frequency,
+            selectedMonthDays.includes(day) && styles.frequencySelected
+          ]}
+        >
+          <Text style={[
+            styles.frequencyText,
+            selectedMonthDays.includes(day) && styles.frequencyTextSelected
+          ]}>
+            {day}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+    <FormError message={errors.dueDate} style={styles.errorText} />
   </>
 )}
 

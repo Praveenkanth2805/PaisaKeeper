@@ -274,12 +274,27 @@ function validateBackupData(data: Record<string, unknown>): void {
     integer(reminder, "version", "bill_reminders", 1);
     flag(reminder, "isEnabled", "bill_reminders");
 
-    if (
-      typeof reminder.dueDate !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(reminder.dueDate) ||
-      !validDate(`${reminder.dueDate}T00:00:00`)
-    ) {
-      fail(`Reminder "${reminder.id}" has an invalid due date.`);
+    const frequency = String(reminder.repeatFrequency);
+    const allowedFrequencies = [
+      "once", "multiple", "daily", "weekly", "monthly", "yearly"
+    ];
+
+    if (!allowedFrequencies.includes(frequency)) {
+      fail(`Reminder "${reminder.id}" has an invalid repeat frequency.`);
+    }
+
+    const requiresDueDate = frequency === "once" || frequency === "yearly";
+
+    if (requiresDueDate) {
+      if (
+        typeof reminder.dueDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(reminder.dueDate) ||
+        !validDate(`${reminder.dueDate}T00:00:00`)
+      ) {
+        fail(`Reminder "${reminder.id}" has an invalid due date.`);
+      }
+    } else if (reminder.dueDate !== null) {
+      fail(`Reminder "${reminder.id}" must not have a fixed due date.`);
     }
 
     if (
@@ -289,10 +304,66 @@ function validateBackupData(data: Record<string, unknown>): void {
       fail(`Reminder "${reminder.id}" has an invalid reminder time.`);
     }
 
-    if (!["once", "daily", "weekly", "monthly", "yearly"].includes(
-      String(reminder.repeatFrequency)
+    nullableString(reminder, "selectedDates", "bill_reminders");
+    nullableString(reminder, "selectedWeekdays", "bill_reminders");
+    nullableString(reminder, "selectedMonthDays", "bill_reminders");
+
+    let selectedDates: unknown[] = [];
+    let selectedWeekdays: unknown[] = [];
+    let selectedMonthDays: unknown[] = [];
+
+    try {
+      selectedDates = reminder.selectedDates === null
+        ? []
+        : JSON.parse(String(reminder.selectedDates));
+      selectedWeekdays = reminder.selectedWeekdays === null
+        ? []
+        : JSON.parse(String(reminder.selectedWeekdays));
+      selectedMonthDays = reminder.selectedMonthDays === null
+        ? []
+        : JSON.parse(String(reminder.selectedMonthDays));
+    } catch {
+      fail(`Reminder "${reminder.id}" has invalid schedule data.`);
+    }
+
+    if (
+      !Array.isArray(selectedDates) ||
+      !Array.isArray(selectedWeekdays) ||
+      !Array.isArray(selectedMonthDays)
+    ) {
+      fail(`Reminder "${reminder.id}" has invalid schedule data.`);
+    }
+
+    if (selectedDates.some(date =>
+      typeof date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !validDate(`${date}T00:00:00`)
     )) {
-      fail(`Reminder "${reminder.id}" has an invalid repeat frequency.`);
+      fail(`Reminder "${reminder.id}" has invalid selected dates.`);
+    }
+
+    if (selectedWeekdays.some(day =>
+      !Number.isInteger(day) || Number(day) < 0 || Number(day) > 6
+    )) {
+      fail(`Reminder "${reminder.id}" has invalid selected weekdays.`);
+    }
+
+    if (selectedMonthDays.some(day =>
+      !Number.isInteger(day) || Number(day) < 1 || Number(day) > 31
+    )) {
+      fail(`Reminder "${reminder.id}" has invalid selected month days.`);
+    }
+
+    if (frequency === "multiple" && selectedDates.length === 0) {
+      fail(`Reminder "${reminder.id}" must have at least one selected date.`);
+    }
+
+    if (frequency === "weekly" && selectedWeekdays.length === 0) {
+      fail(`Reminder "${reminder.id}" must have at least one selected weekday.`);
+    }
+
+    if (frequency === "monthly" && selectedMonthDays.length === 0) {
+      fail(`Reminder "${reminder.id}" must have at least one selected month day.`);
     }
 
     nullableString(reminder, "scheduledNotificationId", "bill_reminders");
@@ -357,7 +428,7 @@ export function validateBackupPayload(value: unknown): asserts value is BackupPa
 
   if (
     !Number.isSafeInteger(value.databaseVersion) ||
-    value.databaseVersion !== DATABASE_VERSION
+    ![6, DATABASE_VERSION].includes(Number(value.databaseVersion))
   ) {
     fail(
       `Incompatible database version. This app requires version ${DATABASE_VERSION}.`
@@ -386,6 +457,29 @@ export function parseAndValidateBackup(json: string): BackupPayload {
     parsed = JSON.parse(json);
   } catch {
     fail("Backup content is not valid JSON.");
+  }
+
+  if (
+    isRecord(parsed) &&
+    parsed.databaseVersion === 6 &&
+    isRecord(parsed.data) &&
+    Array.isArray(parsed.data.bill_reminders)
+  ) {
+    for (const reminder of parsed.data.bill_reminders) {
+      if (!isRecord(reminder)) continue;
+
+      const frequency = String(reminder.repeatFrequency);
+
+      if (["daily", "weekly", "monthly"].includes(frequency)) {
+        reminder.dueDate = null;
+      }
+
+      reminder.selectedDates = null;
+      reminder.selectedWeekdays = null;
+      reminder.selectedMonthDays = null;
+    }
+
+    parsed.databaseVersion = DATABASE_VERSION;
   }
 
   validateBackupPayload(parsed);

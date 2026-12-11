@@ -1,14 +1,22 @@
-
-export type RepeatFrequency = "once" | "daily" | "weekly" | "monthly" | "yearly";
+export type RepeatFrequency =
+  | "once"
+  | "multiple"
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "yearly";
 
 export type BillReminder = {
   id: string;
   title: string;
   amount: number;
-  dueDate: string;
+  dueDate: string | null;
   reminderTime: string;
   remindBeforeDays: number;
   repeatFrequency: RepeatFrequency;
+  selectedDates: string[];
+  selectedWeekdays: number[];
+  selectedMonthDays: number[];
   isEnabled: boolean;
   scheduledNotificationId: string | null;
   lastNotifiedAt: string | null;
@@ -22,8 +30,11 @@ export type BillReminder = {
 export type CreateBillReminderInput = {
   title: string;
   amount: number;
-  dueDate: string;
+  dueDate: string | null;
   reminderTime: string;
   remindBeforeDays: number;
   repeatFrequency: RepeatFrequency;
+  selectedDates?: string[];
+  selectedWeekdays?: number[];
+  selectedMonthDays?: number[];
 };
