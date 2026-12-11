@@ -568,19 +568,6 @@ async function addReminder() {
 />
 <FormError message={errors.amount} style={styles.errorText} />
 
-              <Text style={styles.label}>Due date</Text>
-<TouchableOpacity
-  onPress={() => openPicker("date")}
-  style={[styles.pickerButton, errors.dueDate && styles.inputError]}
->
-  <Text style={styles.pickerText}>{formatDisplayDate(dueDate)}</Text>
-  <View style={styles.pickerHint}>
-    <Text style={styles.pickerHintText}>Choose date</Text>
-    <CalendarDays size={16} color={colors.primary} />
-  </View>
-</TouchableOpacity>
-              <FormError message={errors.dueDate} style={styles.errorText} />
-
               <Text style={styles.label}>Reminder time</Text>
 <TouchableOpacity
   onPress={() => openPicker("time")}
