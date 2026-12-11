@@ -52,7 +52,9 @@ export default function AboutScreen() {
         contentContainerStyle={styles.content}
       >
         <View style={styles.hero}>
-          <Image source={require("../../assets/icons/notification.png")} style={styles.logo} resizeMode="contain" />
+          <View style={[styles.logoWrapper, { backgroundColor: colors.primary }]}>
+  <Image source={require("../../assets/icons/notification.png")} style={styles.logo} resizeMode="contain" />
+</View>
           <AppText size={25} variant="bold">PaisaKeeper</AppText>
           <AppText size={13} color={colors.textSecondary}>
             Your Money. Your Control.
@@ -213,6 +215,13 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 30
   },
+  logoWrapper: {
+  width: 98,
+  height: 98,
+  borderRadius: 22,
+  alignItems: "center",
+  justifyContent: "center",
+},
   logo: {
     width: 82,
     height: 82,

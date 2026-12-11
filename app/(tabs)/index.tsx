@@ -59,7 +59,9 @@ export default function DashboardScreen() {
       >
         <View style={styles.header}>
           <View style={styles.brand}>
-            <Image source={require("../../assets/icons/notification.png")} style={styles.brandIcon} resizeMode="contain" />
+            <View style={[styles.brandIconWrapper, { backgroundColor: colors.primary }]}>
+  <Image source={require("../../assets/icons/notification.png")} style={styles.brandIcon} resizeMode="contain" />
+</View>
             <View style={styles.greeting}>
               <AppText size={12} color={colors.textSecondary}>
                 Welcome back
@@ -226,6 +228,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 11
   },
+  brandIconWrapper: {
+  width: 51,
+  height: 51,
+  borderRadius: 15,
+  alignItems: "center",
+  justifyContent: "center",
+},
   brandIcon: {
     width: 43,
     height: 43,
