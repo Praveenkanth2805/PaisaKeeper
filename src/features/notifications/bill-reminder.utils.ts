@@ -7,8 +7,10 @@ import {
 import {
   scheduleLocalNotification,
   cancelNotifications,
-  getScheduledNotifications
+  getScheduledNotifications,
+  hasNotificationPermission
 } from "./notification.service";
+import { notificationPreferencesRepository } from "./notification-preferences.repository";
 import { billReminderRepository } from "./bill-reminder.repository";
 import { notificationInboxRepository } from "./notification-inbox.repository";
 import type { InboxNotification } from "./notification-inbox.types";
@@ -138,6 +140,21 @@ async function createReminderNotification(
 }
 
 async function scheduleBillReminderInternal(reminder: BillReminder): Promise<void> {
+  const preferences = await notificationPreferencesRepository.get();
+
+  if (!preferences.notificationsEnabled) {
+    await cancelBillReminderInternal(reminder);
+    return;
+  }
+
+  const permissionGranted = await hasNotificationPermission();
+
+  if (!permissionGranted) {
+    await notificationPreferencesRepository.updateNotificationsEnabled(false);
+    await cancelBillReminderInternal(reminder);
+    return;
+  }
+
   if (!reminder.isEnabled) return;
 
   const existingIds = getExistingIds(reminder.scheduledNotificationId);
@@ -277,6 +294,18 @@ async function refreshReminderInternal(reminder: BillReminder): Promise<void> {
 }
 
 export async function refreshBillReminderSchedules(): Promise<void> {
+  const preferences = await notificationPreferencesRepository.get();
+  const permissionGranted = await hasNotificationPermission();
+
+  if (preferences.notificationsEnabled && !permissionGranted) {
+    await notificationPreferencesRepository.updateNotificationsEnabled(false);
+  }
+
+  if (!preferences.notificationsEnabled || !permissionGranted) {
+    await rebuildBillReminderSchedules(false);
+    return;
+  }
+
   const reminders = await billReminderRepository.getAll();
 
   for (const reminder of reminders) {
@@ -314,6 +343,20 @@ export async function cancelBillReminder(reminder: BillReminder): Promise<void> 
 export async function rebuildBillReminderSchedules(
   shouldSchedule: boolean
 ): Promise<void> {
+  const preferences = await notificationPreferencesRepository.get();
+  const permissionGranted = shouldSchedule
+    ? await hasNotificationPermission()
+    : false;
+
+  if (shouldSchedule && preferences.notificationsEnabled && !permissionGranted) {
+    await notificationPreferencesRepository.updateNotificationsEnabled(false);
+  }
+
+  const canSchedule =
+    shouldSchedule &&
+    preferences.notificationsEnabled &&
+    permissionGranted;
+
   const [reminders, scheduled] = await Promise.all([
     billReminderRepository.getAll(),
     getScheduledNotifications()
@@ -349,7 +392,7 @@ export async function rebuildBillReminderSchedules(
 
       if (!current) return;
 
-      if (shouldSchedule && current.isEnabled) {
+      if (canSchedule && current.isEnabled) {
         await scheduleBillReminderInternal(current);
       } else {
         await cancelBillReminderInternal(current);

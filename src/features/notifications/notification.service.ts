@@ -38,6 +38,11 @@ export async function configureNotificationChannel(): Promise<void> {
   });
 }
 
+export async function hasNotificationPermission(): Promise<boolean> {
+  const { granted } = await Notifications.getPermissionsAsync();
+  return granted;
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
   const current = await Notifications.getPermissionsAsync();
 

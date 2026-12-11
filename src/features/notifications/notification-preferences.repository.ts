@@ -37,6 +37,16 @@ export const notificationPreferencesRepository = {
     };
   },
 
+  async updateNotificationsEnabled(enabled: boolean): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync(
+      `UPDATE notification_preferences
+       SET notificationsEnabled = ?, updatedAt = ?
+       WHERE id = 1`,
+      [enabled ? 1 : 0, new Date().toISOString()]
+    );
+  },
+
   async updateBudgetAlertsEnabled(enabled: boolean): Promise<void> {
     const db = await getDatabase();
     await db.runAsync(
