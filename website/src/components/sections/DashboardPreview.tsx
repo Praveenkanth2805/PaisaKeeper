@@ -4,7 +4,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Ellipsis,
-  Wallet,
   TrendingUp,
   ShoppingBag,
   Home,
@@ -31,7 +30,13 @@ export default function DashboardPreview() {
         <div className="overflow-hidden rounded-[1.5rem] bg-[#F5F7FB] p-4 text-ink sm:p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="rounded-xl bg-brand p-2 text-white"><Wallet size={18} /></div>
+              <div className="rounded-xl bg-brand p-2">
+                <img
+                  src="/assets/paisakeeper-logo.png"
+                  alt="PaisaKeeper"
+                  className="h-[18px] w-[18px] object-contain"
+                />
+              </div>
               <span className="text-sm font-bold">PaisaKeeper</span>
             </div>
             <Ellipsis className="text-slate-400" />
@@ -47,11 +52,15 @@ export default function DashboardPreview() {
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <div className="flex items-center gap-2 text-xs text-muted"><ArrowDownLeft size={15} className="text-income" /> Income</div>
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <ArrowDownLeft size={15} className="text-income" /> Income
+              </div>
               <p className="mt-3 text-lg font-bold text-ink">₹32,000</p>
             </div>
             <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <div className="flex items-center gap-2 text-xs text-muted"><ArrowUpRight size={15} className="text-expense" /> Expense</div>
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <ArrowUpRight size={15} className="text-expense" /> Expense
+              </div>
               <p className="mt-3 text-lg font-bold text-ink">₹12,450</p>
             </div>
           </div>
@@ -66,7 +75,9 @@ export default function DashboardPreview() {
                 const Icon = item.icon;
                 return (
                   <div key={item.title} className="flex items-center gap-3">
-                    <div className={`rounded-xl p-2.5 ${item.color}`}><Icon size={17} /></div>
+                    <div className={`rounded-xl p-2.5 ${item.color}`}>
+                      <Icon size={17} />
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold">{item.title}</p>
                       <p className="mt-1 text-[10px] text-muted">{item.date}</p>
@@ -77,7 +88,9 @@ export default function DashboardPreview() {
               })}
             </div>
           </div>
-          <p className="mt-3 text-center text-[10px] text-slate-400">Illustrative preview · Not live account data</p>
+          <p className="mt-3 text-center text-[10px] text-slate-400">
+            Illustrative preview · Not live account data
+          </p>
         </div>
       </div>
 
@@ -88,7 +101,9 @@ export default function DashboardPreview() {
         className="absolute -right-3 top-16 hidden rounded-2xl border border-white/60 bg-white p-4 shadow-xl sm:block lg:-right-12"
       >
         <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-          <span className="rounded-lg bg-emerald-50 p-2 text-income"><TrendingUp size={15} /></span>
+          <span className="rounded-lg bg-emerald-50 p-2 text-income">
+            <TrendingUp size={15} />
+          </span>
           Budget progress
         </div>
         <div className="mt-3 h-2 w-36 overflow-hidden rounded-full bg-slate-100">

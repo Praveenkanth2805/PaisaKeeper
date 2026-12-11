@@ -5,12 +5,85 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101B35" />
-    <meta name="description" content="Take control of your money with PaisaKeeper. Track expenses, manage budgets, stay on top of bills and manage your personal finances." />
+    <meta name="author" content="Praveenkanth G" />
+    <meta
+      name="description"
+      content="PaisaKeeper helps you track expenses, manage income, plan budgets and stay on top of bills."
+    />
+    <meta name="robots" content="index, follow" />
+
+    <link rel="icon" type="image/png" href="/assets/paisakeeper-logo.png" />
+    <link rel="apple-touch-icon" href="/assets/paisakeeper-logo.png" />
+    <link rel="canonical" href="https://paisakeeper.vercel.app/" />
+
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="PaisaKeeper — Take Control of Your Money" />
-    <meta property="og:description" content="Track expenses, manage budgets and stay on top of your bills with PaisaKeeper." />
-    <title>PaisaKeeper — Take Control of Your Money</title>
+    <meta property="og:site_name" content="PaisaKeeper" />
+    <meta
+      property="og:title"
+      content="PaisaKeeper | Expense Tracker & Personal Finance App"
+    />
+    <meta
+      property="og:description"
+      content="Track expenses, manage budgets and stay on top of your bills with PaisaKeeper."
+    />
+    <meta property="og:url" content="https://paisakeeper.vercel.app/" />
+    <meta property="og:image" content="https://paisakeeper.vercel.app/assets/paisakeeper-logo.png" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="PaisaKeeper | Expense Tracker" />
+    <meta
+      name="twitter:description"
+      content="A simple personal finance app to track expenses and manage your money."
+    />
+
+    <title>PaisaKeeper | Expense Tracker & Personal Finance App</title>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://paisakeeper.vercel.app/#website",
+            "url": "https://paisakeeper.vercel.app/",
+            "name": "PaisaKeeper",
+            "description": "PaisaKeeper official website",
+            "publisher": {
+              "@id": "https://paisakeeper.vercel.app/#person"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://paisakeeper.vercel.app/#application",
+            "name": "PaisaKeeper",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Android",
+            "description": "A personal finance app to track income, expenses, budgets and bill reminders.",
+            "url": "https://paisakeeper.vercel.app/",
+            "downloadUrl": "https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.0.apk",
+            "author": {
+              "@id": "https://paisakeeper.vercel.app/#person"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "INR"
+            }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://paisakeeper.vercel.app/#person",
+            "name": "Praveenkanth G",
+            "url": "https://praveenkanth-g.vercel.app/",
+            "sameAs": [
+              "https://github.com/Praveenkanth2805"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
+
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
