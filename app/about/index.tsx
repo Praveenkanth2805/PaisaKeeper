@@ -14,9 +14,30 @@ import { useTheme } from "@/hooks/useTheme";
 import { AppHeader } from "@/components/common/AppHeader";
 
 import { APP_CONFIG } from "@/constants/app";
+import * as Updates from "expo-updates";
 
 export default function AboutScreen() {
   const { colors } = useTheme();
+  const updateInfo = Updates.useUpdates();
+  const running = updateInfo.currentlyRunning;
+
+  const updateStatus = !Updates.isEnabled
+    ? "Updates unavailable in this build"
+    : updateInfo.isDownloading
+      ? "Downloading update"
+      : updateInfo.isChecking
+        ? "Checking for updates"
+        : updateInfo.isUpdatePending
+          ? "Update downloaded — restart required"
+        : updateInfo.checkError
+          ? "Could not check for updates"
+          : updateInfo.downloadError
+            ? "Update download failed"
+          : updateInfo.isUpdateAvailable
+            ? "Update available to download"
+            : updateInfo.lastCheckForUpdateTimeSinceRestart
+              ? "No update available at last check"
+              : "Not checked yet";
 
   return (
     <SafeAreaView
@@ -48,6 +69,79 @@ export default function AboutScreen() {
           <AppText size={13} color={colors.textSecondary} style={styles.description}>
             PaisaKeeper is a personal finance tracker designed to help you manage your income, expenses, budgets, savings goals and bill reminders in one place.
           </AppText>
+        </AppCard>
+
+        <AppText size={15} variant="bold" style={styles.sectionTitle}>
+          App update
+        </AppText>
+
+        <AppCard padding={16} style={styles.infoCard}>
+          <View style={styles.feature}>
+            <View style={styles.featureText}>
+              <AppText size={13} variant="semibold">Update status</AppText>
+              <AppText size={12} color={colors.textSecondary}>
+                {updateStatus}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={[styles.separator, { backgroundColor: colors.border }]} />
+
+          <View style={styles.feature}>
+            <View style={styles.featureText}>
+              <AppText size={13} variant="semibold">App version</AppText>
+              <AppText size={12} color={colors.textSecondary}>
+                {APP_CONFIG.version}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.feature}>
+            <View style={styles.featureText}>
+              <AppText size={13} variant="semibold">Update channel</AppText>
+              <AppText size={12} color={colors.textSecondary}>
+                {running.channel ?? "Not available"}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.feature}>
+            <View style={styles.featureText}>
+              <AppText size={13} variant="semibold">Runtime version</AppText>
+              <AppText size={12} color={colors.textSecondary}>
+                {running.runtimeVersion ?? "Not available"}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.feature}>
+            <View style={styles.featureText}>
+              <AppText size={13} variant="semibold">Current update ID</AppText>
+              <AppText size={11} color={colors.textSecondary}>
+                {running.updateId ?? "Embedded update"}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.feature}>
+            <View style={styles.featureText}>
+              <AppText size={13} variant="semibold">Launch type</AppText>
+              <AppText size={12} color={colors.textSecondary}>
+                {running.isEmbeddedLaunch ? "Embedded build" : "Downloaded update"}
+              </AppText>
+            </View>
+          </View>
+
+          {updateInfo.downloadedUpdate?.updateId ? (
+            <View style={styles.feature}>
+              <View style={styles.featureText}>
+                <AppText size={13} variant="semibold">Downloaded update ID</AppText>
+                <AppText size={11} color={colors.textSecondary}>
+                  {updateInfo.downloadedUpdate.updateId}
+                </AppText>
+              </View>
+            </View>
+          ) : null}
         </AppCard>
 
         <AppText size={15} variant="bold" style={styles.sectionTitle}>

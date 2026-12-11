@@ -7,6 +7,7 @@ import {
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/common/AppHeader";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
 import { useTheme } from "@/hooks/useTheme";
 import { billReminderRepository } from "@/features/notifications/bill-reminder.repository";
 import { withBillReminderLock } from "@/features/notifications/bill-reminder.utils";
@@ -98,6 +99,8 @@ export default function RemindersScreen() {
     type: "success" | "warning";
     message: string;
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BillReminder | null>(null);
+
 
   function clearError(field: keyof ReminderFormErrors) {
   setErrors((previous) => ({
@@ -388,34 +391,37 @@ async function addReminder() {
   }
 
   function removeReminder(item: BillReminder) {
-    Alert.alert("Delete reminder", `Delete "${item.title}"?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await withBillReminderLock(item.id, async ({ cancel, schedule }) => {
-              const current = await billReminderRepository.getById(item.id);
-              if (!current) return;
+    setDeleteTarget(item);
+  }
 
-              try {
-                await cancel(current);
-                await billReminderRepository.delete(item.id);
-              } catch (error) {
-                const latest = await billReminderRepository.getById(item.id);
-                if (latest?.isEnabled) await schedule(latest);
-                throw error;
-              }
-            });
+  async function confirmDeleteReminder() {
+    const item = deleteTarget;
+    if (!item) return;
 
-            await load();
-          } catch {
-            Alert.alert("Error", "Could not delete this reminder.");
-          }
+    try {
+      await withBillReminderLock(item.id, async ({ cancel, schedule }) => {
+        const current = await billReminderRepository.getById(item.id);
+        if (!current) return;
+
+        try {
+          await cancel(current);
+          await billReminderRepository.delete(item.id);
+        } catch (error) {
+          const latest = await billReminderRepository.getById(item.id);
+          if (latest?.isEnabled) await schedule(latest);
+          throw error;
         }
-      }
-    ]);
+      });
+
+      setDeleteTarget(null);
+      await load();
+    } catch {
+      setDeleteTarget(null);
+      setFeedback({
+        type: "warning",
+        message: "Could not delete this reminder. Please try again."
+      });
+    }
   }
 
   return (
@@ -426,20 +432,6 @@ async function addReminder() {
         keyboardShouldPersistTaps="handled"
       >
         <AppHeader title="Bill Reminders" subtitle="Keep track of upcoming payments." showBack />
-
-        {feedback && (
-          <View style={[
-            styles.feedbackCard,
-            feedback.type === "success"
-              ? styles.feedbackSuccess
-              : styles.feedbackWarning
-          ]}>
-            <Text style={styles.feedbackText}>{feedback.message}</Text>
-            <TouchableOpacity onPress={() => setFeedback(null)}>
-              <X size={16} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        )}
 
         <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Your reminders</Text>
@@ -870,6 +862,30 @@ async function addReminder() {
           onChange={handlePickerChange}
         />
       )}
+      <ConfirmModal
+        visible={deleteTarget !== null}
+        title="Delete reminder?"
+        message={deleteTarget ? `Are you sure you want to delete "${deleteTarget.title}"? This action cannot be undone.` : ""}
+        confirmText="Delete"
+        confirmButtonVariant="danger"
+        variant="danger"
+        icon="trash"
+        onConfirm={confirmDeleteReminder}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmModal
+        visible={feedback !== null}
+        title={feedback?.type === "success" ? "Success" : "Reminder saved"}
+        message={feedback?.message ?? ""}
+        confirmText="OK"
+        showCancel={false}
+        confirmButtonVariant="primary"
+        variant={feedback?.type === "success" ? "success" : "warning"}
+        icon={feedback?.type === "success" ? "success" : "warning"}
+        onConfirm={() => setFeedback(null)}
+        onCancel={() => setFeedback(null)}
+      />
     </SafeAreaView>
   );
 }
