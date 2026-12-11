@@ -165,17 +165,19 @@ export default function AboutScreen() {
 
           <View style={[styles.separator, { backgroundColor: colors.border }]} />
 
+
           <View style={styles.feature}>
             <View style={[styles.featureIcon, { backgroundColor: colors.primarySoft }]}>
               <Smartphone size={20} color={colors.primary} />
             </View>
             <View style={styles.featureText}>
-              <AppText size={13} variant="semibold">No cloud synchronisation</AppText>
+              <AppText size={13} variant="semibold">Manual Google Drive Backup</AppText>
               <AppText size={12} color={colors.textSecondary}>
-                Your financial records are stored locally on your device. You can securely back up and restore your data using Google Drive whenever needed. PaisaKeeper does not automatically sync your records across devices. Without a backup, uninstalling the app or clearing its data may permanently remove your records.
+                Your financial records are stored locally on your device. You can manually back up and restore your data using Google Drive whenever needed. PaisaKeeper does not automatically sync your records across devices. Without a backup, uninstalling the app or clearing its data may permanently remove your records.
               </AppText>
             </View>
           </View>
+
         </AppCard>
 
         <View style={styles.footer}>

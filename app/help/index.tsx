@@ -41,11 +41,11 @@ const faqs = [
   },
   {
     question: "Where is my financial data stored?",
-    answer: "Your financial records are stored locally on your device using SQLite. PaisaKeeper does not automatically sync your data across devices, but you can use Google Drive Backup to securely protect your records."
+    answer: "Your financial records are stored locally on your device using SQLite. You can manually back up and restore your data using Google Drive whenever needed. PaisaKeeper does not automatically sync your records across devices."
   },
   {
     question: "How can I back up or restore my data?",
-    answer: "Open the backup and restore section in PaisaKeeper to back up your financial data to Google Drive. You can restore your records from a previously created backup when needed. Keep your backup password safe, as it is required to protect and recover your backup."
+    answer: "Open the Backup & Restore section in PaisaKeeper to manually back up your financial data to Google Drive. You can restore your records from a previously created backup whenever needed. Keep your backup password safe, as it is required to protect and recover your backup."
   },
   {
     question: "Can I change the app theme?",
