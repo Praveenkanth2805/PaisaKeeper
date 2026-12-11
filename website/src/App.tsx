@@ -28,7 +28,7 @@ export default function App() {
   }, [location.pathname, location.hash]);
 
   return (
-    <div className="min-h-screen overflow-hidden bg-white">
+    <div className="min-h-screen overflow-hidden bg-white pb-20 md:pb-0">
       <SEO />
       <Navbar />
 
