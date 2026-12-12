@@ -1,6 +1,6 @@
 
 import { Link } from "react-router-dom";
-import { Github, Download, ArrowUpRight } from "lucide-react";
+import { Github, Download,  } from "lucide-react";
 import Container from "../ui/Container";
 
 export default function Footer() {
