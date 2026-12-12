@@ -1,10 +1,10 @@
 
-import { useState } from "react";
+// import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  Menu,
-  X,
+  // Menu,
+  // X,
   House,
   LayoutGrid,
   ShieldCheck,
@@ -23,7 +23,7 @@ const downloadUrl =
   "https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.0.apk";
 
 export default function Navbar() {
-  const [open, setOpen] = useState(false);
+  // const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
 
   const isActive = (href: string) => pathname === href;
