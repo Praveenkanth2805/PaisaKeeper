@@ -1,10 +1,10 @@
-﻿
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   ScrollView,
   StyleSheet,
-  RefreshControl,  Pressable
+  RefreshControl,
+  Pressable,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -26,7 +26,7 @@ import {
   Wallet,
   PiggyBank,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
 } from "lucide-react-native";
 import { AppText } from "@/components/common/AppText";
 import { AppCard } from "@/components/common/AppCard";
@@ -49,7 +49,7 @@ const categoryIcons = {
   "briefcase-business": BriefcaseBusiness,
   store: Store,
   "chart-no-axes-combined": ChartNoAxesCombined,
-  gift: Gift
+  gift: Gift,
 };
 
 type MonthlyData = {
@@ -61,19 +61,23 @@ type MonthlyData = {
 export default function InsightsScreen() {
   const { colors } = useTheme();
 
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
+    null,
+  );
 
-const accounts = useAccountStore((state) => state.accounts);
-const isAccountsHydrated = useAccountStore((state) => state.isHydrated);
-const hydrateAccounts = useAccountStore((state) => state.hydrate);
+  const accounts = useAccountStore((state) => state.accounts);
+  const isAccountsHydrated = useAccountStore((state) => state.isHydrated);
+  const hydrateAccounts = useAccountStore((state) => state.hydrate);
 
-const activeAccounts = useMemo(
-  () => accounts.filter((account) => !account.isArchived),
-  [accounts]
-);
+  const activeAccounts = useMemo(
+    () => accounts.filter((account) => !account.isArchived),
+    [accounts],
+  );
   const transactions = useTransactionStore((state) => state.transactions);
   const isTransactionsLoading = useTransactionStore((state) => state.isLoading);
-  const isTransactionsHydrated = useTransactionStore((state) => state.isHydrated);
+  const isTransactionsHydrated = useTransactionStore(
+    (state) => state.isHydrated,
+  );
   const hydrateTransactions = useTransactionStore((state) => state.hydrate);
 
   const categories = useCategoryStore((state) => state.categories);
@@ -91,22 +95,19 @@ const activeAccounts = useMemo(
     }
 
     if (!isAccountsHydrated) {
-  void hydrateAccounts().catch(() => {});
-}
-
+      void hydrateAccounts().catch(() => {});
+    }
   }, [
     isTransactionsHydrated,
     isCategoriesHydrated,
-  isAccountsHydrated,
-  hydrateTransactions,
+    isAccountsHydrated,
     hydrateTransactions,
-    hydrateCategories
+    hydrateCategories,
+    hydrateAccounts,
   ]);
 
   const analytics = useMemo(() => {
-    const activeTransactions = transactions.filter(
-      (item) => !item.deletedAt
-    );
+    const activeTransactions = transactions.filter((item) => !item.deletedAt);
 
     const now = new Date();
     const currentMonth = now.getMonth();
@@ -131,38 +132,36 @@ const activeAccounts = useMemo(
       .reduce((total, item) => total + item.amount, 0);
 
     const savings = income - expense;
-    const savingsRate = income > 0
-      ? (savings / income) * 100
-      : 0;
+    const savingsRate = income > 0 ? (savings / income) * 100 : 0;
 
-const categoryTransactions = currentMonthTransactions.filter(
-  (item) =>
-    item.type === "expense" &&
-    item.categoryId !== null &&
-    (selectedAccountId === null || item.accountId === selectedAccountId)
-);
+    const categoryTransactions = currentMonthTransactions.filter(
+      (item) =>
+        item.type === "expense" &&
+        item.categoryId !== null &&
+        (selectedAccountId === null || item.accountId === selectedAccountId),
+    );
 
-const categoryExpenseTotal = categoryTransactions.reduce(
-  (total, item) => total + item.amount,
-  0
-);
+    const categoryExpenseTotal = categoryTransactions.reduce(
+      (total, item) => total + item.amount,
+      0,
+    );
 
-const categoryAmounts = new Map<string, number>();
+    const categoryAmounts = new Map<string, number>();
 
-categoryTransactions.forEach((item) => {
-  const categoryId = item.categoryId;
-  if (!categoryId) return;
+    categoryTransactions.forEach((item) => {
+      const categoryId = item.categoryId;
+      if (!categoryId) return;
 
-  categoryAmounts.set(
-    categoryId,
-    (categoryAmounts.get(categoryId) ?? 0) + item.amount
-  );
-});
+      categoryAmounts.set(
+        categoryId,
+        (categoryAmounts.get(categoryId) ?? 0) + item.amount,
+      );
+    });
 
     const categoryMap = new Map(
       categories
         .filter((category) => category.type === "expense")
-        .map((category) => [category.id, category])
+        .map((category) => [category.id, category]),
     );
 
     const categoryTotals = Array.from(categoryAmounts.entries())
@@ -174,7 +173,7 @@ categoryTransactions.forEach((item) => {
           name: category?.name ?? "Deleted category",
           icon: category?.icon ?? "circle-ellipsis",
           color: category?.color ?? colors.textSecondary,
-          amount
+          amount,
         };
       })
       .sort((a, b) => b.amount - a.amount);
@@ -198,14 +197,14 @@ categoryTransactions.forEach((item) => {
 
       monthlyTrend.push({
         label: date.toLocaleDateString("en-IN", {
-          month: "short"
+          month: "short",
         }),
         income: monthTransactions
           .filter((item) => item.type === "income")
           .reduce((total, item) => total + item.amount, 0),
         expense: monthTransactions
           .filter((item) => item.type === "expense")
-          .reduce((total, item) => total + item.amount, 0)
+          .reduce((total, item) => total + item.amount, 0),
       });
     }
 
@@ -227,21 +226,18 @@ categoryTransactions.forEach((item) => {
       monthlyTrend,
       totalIncome,
       totalExpense,
-      transactionCount: currentMonthTransactions.length
+      transactionCount: currentMonthTransactions.length,
     };
   }, [transactions, categories, colors.textSecondary, selectedAccountId]);
 
   const maxMonthlyValue = Math.max(
-    ...analytics.monthlyTrend.flatMap((item) => [
-      item.income,
-      item.expense
-    ]),
-    1
+    ...analytics.monthlyTrend.flatMap((item) => [item.income, item.expense]),
+    1,
   );
 
   const currentMonthLabel = new Date().toLocaleDateString("en-IN", {
     month: "long",
-    year: "numeric"
+    year: "numeric",
   });
 
   const isLoading =
@@ -285,10 +281,9 @@ categoryTransactions.forEach((item) => {
               Insights
             </AppText>
           </View>
-          <View style={[
-            styles.headerIcon,
-            { backgroundColor: colors.primarySoft }
-          ]}>
+          <View
+            style={[styles.headerIcon, { backgroundColor: colors.primarySoft }]}
+          >
             <ChartNoAxesCombined size={23} color={colors.primary} />
           </View>
         </View>
@@ -325,10 +320,12 @@ categoryTransactions.forEach((item) => {
 
         <View style={styles.summaryGrid}>
           <AppCard style={styles.summaryCard}>
-            <View style={[
-              styles.summaryIcon,
-              { backgroundColor: colors.incomeSoft }
-            ]}>
+            <View
+              style={[
+                styles.summaryIcon,
+                { backgroundColor: colors.incomeSoft },
+              ]}
+            >
               <ArrowDownRight size={19} color={colors.income} />
             </View>
             <AppText size={12} color={colors.textSecondary}>
@@ -340,10 +337,12 @@ categoryTransactions.forEach((item) => {
           </AppCard>
 
           <AppCard style={styles.summaryCard}>
-            <View style={[
-              styles.summaryIcon,
-              { backgroundColor: colors.expenseSoft }
-            ]}>
+            <View
+              style={[
+                styles.summaryIcon,
+                { backgroundColor: colors.expenseSoft },
+              ]}
+            >
               <ArrowUpRight size={19} color={colors.expense} />
             </View>
             <AppText size={12} color={colors.textSecondary}>
@@ -370,19 +369,17 @@ categoryTransactions.forEach((item) => {
 
           <View style={styles.legend}>
             <View style={styles.legendItem}>
-              <View style={[
-                styles.legendDot,
-                { backgroundColor: colors.income }
-              ]} />
+              <View
+                style={[styles.legendDot, { backgroundColor: colors.income }]}
+              />
               <AppText size={11} color={colors.textSecondary}>
                 Income
               </AppText>
             </View>
             <View style={styles.legendItem}>
-              <View style={[
-                styles.legendDot,
-                { backgroundColor: colors.expense }
-              ]} />
+              <View
+                style={[styles.legendDot, { backgroundColor: colors.expense }]}
+              />
               <AppText size={11} color={colors.textSecondary}>
                 Expense
               </AppText>
@@ -400,10 +397,10 @@ categoryTransactions.forEach((item) => {
                         {
                           height: `${Math.max(
                             (month.income / maxMonthlyValue) * 100,
-                            month.income > 0 ? 3 : 0
+                            month.income > 0 ? 3 : 0,
                           )}%`,
-                          backgroundColor: colors.income
-                        }
+                          backgroundColor: colors.income,
+                        },
                       ]}
                     />
                   </View>
@@ -414,10 +411,10 @@ categoryTransactions.forEach((item) => {
                         {
                           height: `${Math.max(
                             (month.expense / maxMonthlyValue) * 100,
-                            month.expense > 0 ? 3 : 0
+                            month.expense > 0 ? 3 : 0,
                           )}%`,
-                          backgroundColor: colors.expense
-                        }
+                          backgroundColor: colors.expense,
+                        },
                       ]}
                     />
                   </View>
@@ -443,82 +440,84 @@ categoryTransactions.forEach((item) => {
             <Wallet size={19} color={colors.primary} />
           </View>
 
+          <View style={styles.emptyState}>
+            <AppText size={13} color={colors.textSecondary}>
+              No expense data available this month.
+            </AppText>
+          </View>
           {analytics.categoryTotals.length === 0 ? (
             <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.accountFilters}
-          >
-            <Pressable
-              onPress={() => setSelectedAccountId(null)}
-              style={[
-                styles.accountChip,
-                {
-                  backgroundColor: selectedAccountId === null
-                    ? colors.primarySoft
-                    : colors.surface,
-                  borderColor: selectedAccountId === null
-                    ? colors.primary
-                    : colors.border
-                }
-              ]}
-            >
-              <AppText
-                size={12}
-                variant="medium"
-                color={selectedAccountId === null
-                  ? colors.primary
-                  : colors.textSecondary}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.accountFilters}
               >
-                Overall
-              </AppText>
-            </Pressable>
-
-            {activeAccounts.map((account) => {
-              const selected = selectedAccountId === account.id;
-
-              return (
                 <Pressable
-                  key={account.id}
-                  onPress={() => setSelectedAccountId(account.id)}
+                  onPress={() => setSelectedAccountId(null)}
                   style={[
                     styles.accountChip,
                     {
-                      backgroundColor: selected
-                        ? colors.primarySoft
-                        : colors.surface,
-                      borderColor: selected
-                        ? colors.primary
-                        : colors.border
-                    }
+                      backgroundColor:
+                        selectedAccountId === null
+                          ? colors.primarySoft
+                          : colors.surface,
+                      borderColor:
+                        selectedAccountId === null
+                          ? colors.primary
+                          : colors.border,
+                    },
                   ]}
                 >
                   <AppText
                     size={12}
                     variant="medium"
-                    color={selected
-                      ? colors.primary
-                      : colors.textSecondary}
+                    color={
+                      selectedAccountId === null
+                        ? colors.primary
+                        : colors.textSecondary
+                    }
                   >
-                    {account.name}
+                    Overall
                   </AppText>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
 
-            <View style={styles.emptyState}>
-              <AppText size={13} color={colors.textSecondary}>
-                No expense data available this month.
-              </AppText>
-            </View>
+                {activeAccounts.map((account) => {
+                  const selected = selectedAccountId === account.id;
+
+                  return (
+                    <Pressable
+                      key={account.id}
+                      onPress={() => setSelectedAccountId(account.id)}
+                      style={[
+                        styles.accountChip,
+                        {
+                          backgroundColor: selected
+                            ? colors.primarySoft
+                            : colors.surface,
+                          borderColor: selected
+                            ? colors.primary
+                            : colors.border,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        size={12}
+                        variant="medium"
+                        color={selected ? colors.primary : colors.textSecondary}
+                      >
+                        {account.name}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </>
           ) : (
             analytics.categoryTotals.map((category) => {
-const percentage = analytics.categoryExpenseTotal > 0
-  ? (category.amount / analytics.categoryExpenseTotal) * 100
-  : 0;
+              const percentage =
+                analytics.categoryExpenseTotal > 0
+                  ? (category.amount / analytics.categoryExpenseTotal) * 100
+                  : 0;
 
               const Icon =
                 categoryIcons[category.icon as keyof typeof categoryIcons] ??
@@ -528,10 +527,12 @@ const percentage = analytics.categoryExpenseTotal > 0
                 <View key={category.id} style={styles.categoryItem}>
                   <View style={styles.categoryTop}>
                     <View style={styles.categoryName}>
-                      <View style={[
-                        styles.categoryIcon,
-                        { backgroundColor: `${category.color}20` }
-                      ]}>
+                      <View
+                        style={[
+                          styles.categoryIcon,
+                          { backgroundColor: `${category.color}20` },
+                        ]}
+                      >
                         <Icon size={17} color={category.color} />
                       </View>
                       <AppText size={13} variant="semibold">
@@ -547,17 +548,21 @@ const percentage = analytics.categoryExpenseTotal > 0
                       </AppText>
                     </View>
                   </View>
-                  <View style={[
-                    styles.progressTrack,
-                    { backgroundColor: colors.surfaceSecondary }
-                  ]}>
-                    <View style={[
-                      styles.progressFill,
-                      {
-                        width: `${Math.min(percentage, 100)}%`,
-                        backgroundColor: category.color
-                      }
-                    ]} />
+                  <View
+                    style={[
+                      styles.progressTrack,
+                      { backgroundColor: colors.surfaceSecondary },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${Math.min(percentage, 100)}%`,
+                          backgroundColor: category.color,
+                        },
+                      ]}
+                    />
                   </View>
                 </View>
               );
@@ -615,9 +620,7 @@ const percentage = analytics.categoryExpenseTotal > 0
                     : colors.expense
                 }
               >
-                {formatCurrency(
-                  analytics.totalIncome - analytics.totalExpense
-                )}
+                {formatCurrency(analytics.totalIncome - analytics.totalExpense)}
               </AppText>
             </View>
           </View>
@@ -635,49 +638,49 @@ const percentage = analytics.categoryExpenseTotal > 0
 
 const styles = StyleSheet.create({
   safeArea: {
-    flex: 1
+    flex: 1,
   },
   content: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 32
+    paddingBottom: 32,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 22
+    marginBottom: 22,
   },
   headerIcon: {
     width: 46,
     height: 46,
     borderRadius: 15,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
   },
   monthLabel: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12
+    marginBottom: 12,
   },
   mainCard: {
     marginBottom: 12,
-    gap: 9
+    gap: 9,
   },
   savingsInfo: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7
+    gap: 7,
   },
   summaryGrid: {
     flexDirection: "row",
     gap: 12,
-    marginBottom: 20
+    marginBottom: 20,
   },
   summaryCard: {
     flex: 1,
-    gap: 7
+    gap: 7,
   },
   summaryIcon: {
     width: 35,
@@ -685,44 +688,44 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 3
+    marginBottom: 3,
   },
   sectionCard: {
     marginBottom: 18,
-    gap: 16
+    gap: 16,
   },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between"
+    justifyContent: "space-between",
   },
   legend: {
     flexDirection: "row",
-    gap: 18
+    gap: 18,
   },
   legendItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6
+    gap: 6,
   },
   legendDot: {
     width: 8,
     height: 8,
-    borderRadius: 4
+    borderRadius: 4,
   },
   chart: {
     height: 150,
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "flex-end",
-    gap: 8
+    gap: 8,
   },
   chartColumn: {
     flex: 1,
     height: "100%",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 8
+    gap: 8,
   },
   barGroup: {
     flex: 1,
@@ -730,61 +733,61 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "flex-end",
-    gap: 4
+    gap: 4,
   },
   barTrack: {
     height: "100%",
     width: 12,
-    justifyContent: "flex-end"
+    justifyContent: "flex-end",
   },
   bar: {
     width: "100%",
     minHeight: 0,
     borderTopLeftRadius: 5,
-    borderTopRightRadius: 5
+    borderTopRightRadius: 5,
   },
   categoryItem: {
-    gap: 9
+    gap: 9,
   },
   categoryTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between"
+    justifyContent: "space-between",
   },
   categoryName: {
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
-    flex: 1
+    flex: 1,
   },
   categoryIcon: {
     width: 30,
     height: 30,
     borderRadius: 10,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
   },
   categoryAmount: {
     alignItems: "flex-end",
-    gap: 2
+    gap: 2,
   },
   progressTrack: {
     height: 7,
     borderRadius: 5,
-    overflow: "hidden"
+    overflow: "hidden",
   },
   progressFill: {
     height: "100%",
-    borderRadius: 5
+    borderRadius: 5,
   },
   emptyState: {
     paddingVertical: 18,
-    alignItems: "center"
+    alignItems: "center",
   },
   overviewRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12
+    gap: 12,
   },
   overviewIcon: {
     width: 36,
@@ -792,25 +795,25 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: "rgba(128,128,128,0.10)",
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
   },
   overviewText: {
     flex: 1,
-    gap: 3
+    gap: 3,
   },
   footer: {
     alignItems: "center",
-    paddingTop: 3
+    paddingTop: 3,
   },
   accountFilters: {
-  flexDirection: "row",
-  gap: 8,
-  paddingBottom: 2
-},
-accountChip: {
-  paddingHorizontal: 13,
-  paddingVertical: 8,
-  borderWidth: 1,
-  borderRadius: 20
-},
+    flexDirection: "row",
+    gap: 8,
+    paddingBottom: 2,
+  },
+  accountChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 20,
+  },
 });
