@@ -1,4 +1,4 @@
-﻿
+
 import React, { useCallback, useState } from "react";
 import {
   View,
@@ -203,9 +203,9 @@ export default function MoreScreen() {
             <View style={[styles.separator, { backgroundColor: colors.border }]} />
             <MenuItem
               icon={<ChartNoAxesCombined size={19} color={colors.primary} />}
-              title="Insights"
+              title="Analytics"
               subtitle="Understand your spending patterns"
-              onPress={() => router.push("/insights")}
+              onPress={() => router.push("/(tabs)/analytics")}
             />
           </AppCard>
         </View>

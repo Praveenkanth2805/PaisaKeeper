@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useRef, useState } from "react";
 import { View, ActivityIndicator, AppState, Platform } from "react-native";
 import { Stack, router } from "expo-router";
@@ -250,7 +250,7 @@ export default function RootLayout() {
             <Stack.Screen name="budgets/index" />
             <Stack.Screen name="savings/index" />
             <Stack.Screen name="reports/index" />
-            <Stack.Screen name="insights/index" />
+            <Stack.Screen name="analytics/index" />
             <Stack.Screen name="settings/index" />
             <Stack.Screen name="reminders/index" />
             <Stack.Screen name="notifications/index" />

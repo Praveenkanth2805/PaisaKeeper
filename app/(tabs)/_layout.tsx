@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useState } from "react";
 import { View, Platform } from "react-native";
 import { Tabs } from "expo-router";
@@ -63,8 +63,8 @@ export default function TabLayout() {
         title: "Transactions",
         tabBarIcon: ({ color, size }) => <Activity color={color} size={size} />
       }} />
-      <Tabs.Screen name="insights" options={{
-        title: "Insights",
+      <Tabs.Screen name="analytics" options={{
+        title: "Analytics",
         tabBarIcon: ({ color, size }) => <ChartNoAxesCombined color={color} size={size} />
       }} />
       <Tabs.Screen name="more" options={{

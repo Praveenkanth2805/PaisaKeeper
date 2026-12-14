@@ -58,7 +58,7 @@ type MonthlyData = {
   expense: number;
 };
 
-export default function InsightsScreen() {
+export default function AnalyticsScreen() {
   const { colors } = useTheme();
 
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
@@ -278,7 +278,7 @@ export default function InsightsScreen() {
               Your financial overview
             </AppText>
             <AppText size={24} variant="bold">
-              Insights
+              Analytics
             </AppText>
           </View>
           <View
