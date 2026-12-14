@@ -1,10 +1,10 @@
 ﻿
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   ScrollView,
   StyleSheet,
-  RefreshControl
+  RefreshControl,  Pressable
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -33,6 +33,7 @@ import { AppCard } from "@/components/common/AppCard";
 import { LoadingView } from "@/components/common/LoadingView";
 import { useTheme } from "@/hooks/useTheme";
 import { useTransactionStore } from "@/store/transaction.store";
+import { useAccountStore } from "@/store/account.store";
 import { useCategoryStore } from "@/store/category.store";
 import { formatCurrency } from "@/utils/currency";
 
@@ -60,6 +61,16 @@ type MonthlyData = {
 export default function InsightsScreen() {
   const { colors } = useTheme();
 
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+
+const accounts = useAccountStore((state) => state.accounts);
+const isAccountsHydrated = useAccountStore((state) => state.isHydrated);
+const hydrateAccounts = useAccountStore((state) => state.hydrate);
+
+const activeAccounts = useMemo(
+  () => accounts.filter((account) => !account.isArchived),
+  [accounts]
+);
   const transactions = useTransactionStore((state) => state.transactions);
   const isTransactionsLoading = useTransactionStore((state) => state.isLoading);
   const isTransactionsHydrated = useTransactionStore((state) => state.isHydrated);
@@ -78,9 +89,16 @@ export default function InsightsScreen() {
     if (!isCategoriesHydrated) {
       void hydrateCategories().catch(() => {});
     }
+
+    if (!isAccountsHydrated) {
+  void hydrateAccounts().catch(() => {});
+}
+
   }, [
     isTransactionsHydrated,
     isCategoriesHydrated,
+  isAccountsHydrated,
+  hydrateTransactions,
     hydrateTransactions,
     hydrateCategories
   ]);
@@ -117,19 +135,29 @@ export default function InsightsScreen() {
       ? (savings / income) * 100
       : 0;
 
-    const categoryAmounts = new Map<string, number>();
+const categoryTransactions = currentMonthTransactions.filter(
+  (item) =>
+    item.type === "expense" &&
+    item.categoryId !== null &&
+    (selectedAccountId === null || item.accountId === selectedAccountId)
+);
 
-currentMonthTransactions
-  .filter((item) => item.type === "expense" && item.categoryId !== null)
-  .forEach((item) => {
-    const categoryId = item.categoryId;
-    if (!categoryId) return;
+const categoryExpenseTotal = categoryTransactions.reduce(
+  (total, item) => total + item.amount,
+  0
+);
 
-    categoryAmounts.set(
-      categoryId,
-      (categoryAmounts.get(categoryId) ?? 0) + item.amount
-    );
-  });
+const categoryAmounts = new Map<string, number>();
+
+categoryTransactions.forEach((item) => {
+  const categoryId = item.categoryId;
+  if (!categoryId) return;
+
+  categoryAmounts.set(
+    categoryId,
+    (categoryAmounts.get(categoryId) ?? 0) + item.amount
+  );
+});
 
     const categoryMap = new Map(
       categories
@@ -195,12 +223,13 @@ currentMonthTransactions
       savings,
       savingsRate,
       categoryTotals,
+      categoryExpenseTotal,
       monthlyTrend,
       totalIncome,
       totalExpense,
       transactionCount: currentMonthTransactions.length
     };
-  }, [transactions, categories, colors.textSecondary]);
+  }, [transactions, categories, colors.textSecondary, selectedAccountId]);
 
   const maxMonthlyValue = Math.max(
     ...analytics.monthlyTrend.flatMap((item) => [
@@ -415,16 +444,81 @@ currentMonthTransactions
           </View>
 
           {analytics.categoryTotals.length === 0 ? (
+            <>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.accountFilters}
+          >
+            <Pressable
+              onPress={() => setSelectedAccountId(null)}
+              style={[
+                styles.accountChip,
+                {
+                  backgroundColor: selectedAccountId === null
+                    ? colors.primarySoft
+                    : colors.surface,
+                  borderColor: selectedAccountId === null
+                    ? colors.primary
+                    : colors.border
+                }
+              ]}
+            >
+              <AppText
+                size={12}
+                variant="medium"
+                color={selectedAccountId === null
+                  ? colors.primary
+                  : colors.textSecondary}
+              >
+                Overall
+              </AppText>
+            </Pressable>
+
+            {activeAccounts.map((account) => {
+              const selected = selectedAccountId === account.id;
+
+              return (
+                <Pressable
+                  key={account.id}
+                  onPress={() => setSelectedAccountId(account.id)}
+                  style={[
+                    styles.accountChip,
+                    {
+                      backgroundColor: selected
+                        ? colors.primarySoft
+                        : colors.surface,
+                      borderColor: selected
+                        ? colors.primary
+                        : colors.border
+                    }
+                  ]}
+                >
+                  <AppText
+                    size={12}
+                    variant="medium"
+                    color={selected
+                      ? colors.primary
+                      : colors.textSecondary}
+                  >
+                    {account.name}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
             <View style={styles.emptyState}>
               <AppText size={13} color={colors.textSecondary}>
                 No expense data available this month.
               </AppText>
             </View>
+            </>
           ) : (
             analytics.categoryTotals.map((category) => {
-              const percentage = analytics.expense > 0
-                ? (category.amount / analytics.expense) * 100
-                : 0;
+const percentage = analytics.categoryExpenseTotal > 0
+  ? (category.amount / analytics.categoryExpenseTotal) * 100
+  : 0;
 
               const Icon =
                 categoryIcons[category.icon as keyof typeof categoryIcons] ??
@@ -707,5 +801,16 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: "center",
     paddingTop: 3
-  }
+  },
+  accountFilters: {
+  flexDirection: "row",
+  gap: 8,
+  paddingBottom: 2
+},
+accountChip: {
+  paddingHorizontal: 13,
+  paddingVertical: 8,
+  borderWidth: 1,
+  borderRadius: 20
+},
 });
