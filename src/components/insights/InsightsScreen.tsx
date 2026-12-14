@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   ScrollView,
@@ -440,78 +440,77 @@ export default function InsightsScreen() {
             <Wallet size={19} color={colors.primary} />
           </View>
 
-          <View style={styles.emptyState}>
-            <AppText size={13} color={colors.textSecondary}>
-              No expense data available this month.
-            </AppText>
-          </View>
-          {analytics.categoryTotals.length === 0 ? (
-            <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.accountFilters}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.accountFilters}
+          >
+            <Pressable
+              onPress={() => setSelectedAccountId(null)}
+              style={[
+                styles.accountChip,
+                {
+                  backgroundColor:
+                    selectedAccountId === null
+                      ? colors.primarySoft
+                      : colors.surface,
+                  borderColor:
+                    selectedAccountId === null
+                      ? colors.primary
+                      : colors.border,
+                },
+              ]}
+            >
+              <AppText
+                size={12}
+                variant="medium"
+                color={
+                  selectedAccountId === null
+                    ? colors.primary
+                    : colors.textSecondary
+                }
               >
+                Overall
+              </AppText>
+            </Pressable>
+
+            {activeAccounts.map((account) => {
+              const selected = selectedAccountId === account.id;
+
+              return (
                 <Pressable
-                  onPress={() => setSelectedAccountId(null)}
+                  key={account.id}
+                  onPress={() => setSelectedAccountId(account.id)}
                   style={[
                     styles.accountChip,
                     {
-                      backgroundColor:
-                        selectedAccountId === null
-                          ? colors.primarySoft
-                          : colors.surface,
-                      borderColor:
-                        selectedAccountId === null
-                          ? colors.primary
-                          : colors.border,
+                      backgroundColor: selected
+                        ? colors.primarySoft
+                        : colors.surface,
+                      borderColor: selected
+                        ? colors.primary
+                        : colors.border,
                     },
                   ]}
                 >
                   <AppText
                     size={12}
                     variant="medium"
-                    color={
-                      selectedAccountId === null
-                        ? colors.primary
-                        : colors.textSecondary
-                    }
+                    color={selected ? colors.primary : colors.textSecondary}
                   >
-                    Overall
+                    {account.name}
                   </AppText>
                 </Pressable>
+              );
+            })}
+          </ScrollView>
 
-                {activeAccounts.map((account) => {
-                  const selected = selectedAccountId === account.id;
-
-                  return (
-                    <Pressable
-                      key={account.id}
-                      onPress={() => setSelectedAccountId(account.id)}
-                      style={[
-                        styles.accountChip,
-                        {
-                          backgroundColor: selected
-                            ? colors.primarySoft
-                            : colors.surface,
-                          borderColor: selected
-                            ? colors.primary
-                            : colors.border,
-                        },
-                      ]}
-                    >
-                      <AppText
-                        size={12}
-                        variant="medium"
-                        color={selected ? colors.primary : colors.textSecondary}
-                      >
-                        {account.name}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </>
+          {analytics.categoryTotals.length === 0 ? (
+            <View style={styles.emptyState}>
+              <AppText size={13} color={colors.textSecondary}>
+                No expense data available for this selection this month.
+              </AppText>
+            </View>
           ) : (
             analytics.categoryTotals.map((category) => {
               const percentage =
