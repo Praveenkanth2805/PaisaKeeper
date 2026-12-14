@@ -1,4 +1,6 @@
-
+﻿
+import { useState } from "react";
+import { Platform } from "react-native";
 import {
   View,
   ScrollView,
@@ -15,11 +17,92 @@ import { AppHeader } from "@/components/common/AppHeader";
 
 import { APP_CONFIG } from "@/constants/app";
 import * as Updates from "expo-updates";
+import { AppButton } from "@/components/common/AppButton";
+import {
+  checkLatestApkRelease,
+  downloadApk,
+  installApk
+} from "@/features/updates/apk-update.service";
 
 export default function AboutScreen() {
   const { colors } = useTheme();
   const updateInfo = Updates.useUpdates();
   const running = updateInfo.currentlyRunning;
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState("");
+  const [updateError, setUpdateError] = useState(false);
+
+  async function handleUpdate() {
+    if (isUpdating) return;
+
+    setIsUpdating(true);
+    setUpdateMessage("");
+    setUpdateError(false);
+
+    try {
+      let release = null;
+
+      try {
+        release = await checkLatestApkRelease(APP_CONFIG.version);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "";
+
+        if (
+          message !== "No GitHub release is available yet." &&
+          message !== "The latest GitHub release does not contain an APK."
+        ) {
+          throw error;
+        }
+      }
+
+      if (release?.isUpdateAvailable) {
+        setUpdateMessage(`Downloading version ${release.version}...`);
+
+        const fileUri = await downloadApk(release, (progress) => {
+          setUpdateMessage(
+            progress === null
+              ? "Downloading APK..."
+              : `Downloading APK... ${progress}%`
+          );
+        });
+
+        setUpdateMessage("Opening Android installer...");
+        await installApk(fileUri);
+        setUpdateMessage(
+          "APK downloaded. Complete the installation to update PaisaKeeper."
+        );
+        return;
+      }
+
+      if (updateInfo.isUpdatePending) {
+        await Updates.reloadAsync();
+        return;
+      }
+
+      if (Updates.isEnabled) {
+        const check = await Updates.checkForUpdateAsync();
+
+        if (check.isAvailable) {
+          setUpdateMessage("Downloading app update...");
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+          return;
+        }
+      }
+
+      setUpdateMessage("You're using the latest version.");
+    } catch (error) {
+      setUpdateError(true);
+      setUpdateMessage(
+        error instanceof Error
+          ? error.message
+          : "Update failed. Please try again."
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  }
 
   const updateStatus = !Updates.isEnabled
     ? "Updates unavailable in this build"
@@ -86,6 +169,23 @@ export default function AboutScreen() {
               </AppText>
             </View>
           </View>
+
+          <AppButton
+            title="Update now"
+            onPress={handleUpdate}
+            loading={isUpdating}
+            disabled={isUpdating}
+          />
+
+          {updateMessage ? (
+            <AppText
+              size={12}
+              color={updateError ? colors.expense : colors.textSecondary}
+              style={{ marginTop: 10 }}
+            >
+              {updateMessage}
+            </AppText>
+          ) : null}
 
           <View style={[styles.separator, { backgroundColor: colors.border }]} />
 
@@ -162,8 +262,7 @@ export default function AboutScreen() {
               </AppText>
             </View>
           </View>
-
-          <View style={[styles.separator, { backgroundColor: colors.border }]} />
+<View style={[styles.separator, { backgroundColor: colors.border }]} />
 
 
           <View style={styles.feature}>
@@ -189,7 +288,7 @@ export default function AboutScreen() {
             color={colors.textMuted}
             style={{ textAlign: "center" }}
             >
-            Copyright © 2026 Praveenkanth G. All rights reserved.
+            Copyright © {new Date().getFullYear()} Praveenkanth G. All rights reserved.
           </AppText>
           <AppText size={10} color={colors.textMuted}>
             PaisaKeeper · Version {APP_CONFIG.version}
@@ -273,3 +372,5 @@ const styles = StyleSheet.create({
     marginTop: 12
   }
 });
+
+

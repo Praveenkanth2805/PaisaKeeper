@@ -1,12 +1,39 @@
 ﻿
+import { useEffect, useState } from "react";
+import { View, Platform } from "react-native";
 import { Tabs } from "expo-router";
 import { Home, Activity, ChartNoAxesCombined, Ellipsis } from "lucide-react-native";
 import { useTheme } from "@/hooks/useTheme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Updates from "expo-updates";
+import { APP_CONFIG } from "@/constants/app";
+import { checkLatestApkRelease } from "@/features/updates/apk-update.service";
 
 export default function TabLayout() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const updateInfo = Updates.useUpdates();
+  const [hasApkUpdate, setHasApkUpdate] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+
+    let active = true;
+
+    checkLatestApkRelease(APP_CONFIG.version)
+      .then((release) => {
+        if (active) setHasApkUpdate(release.isUpdateAvailable);
+      })
+      .catch(() => {
+        if (active) setHasApkUpdate(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const showUpdateDot = hasApkUpdate || updateInfo.isUpdateAvailable || updateInfo.isUpdatePending || updateInfo.isDownloading;
 
   return (
     <Tabs
@@ -42,9 +69,28 @@ export default function TabLayout() {
       }} />
       <Tabs.Screen name="more" options={{
         title: "More",
-        tabBarIcon: ({ color, size }) => <Ellipsis color={color} size={size} />
+        tabBarIcon: ({ color, size }) => (
+          <View>
+            <Ellipsis color={color} size={size} />
+            {showUpdateDot ? (
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  right: -3,
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: colors.expense
+                }}
+              />
+            ) : null}
+          </View>
+        )
       }} />
     </Tabs>
   );
 }
+
+
 

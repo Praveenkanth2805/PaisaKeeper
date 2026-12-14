@@ -1,12 +1,13 @@
 ﻿
-import React from "react";
+import React, { useCallback, useState } from "react";
 import {
   View,
   ScrollView,
   StyleSheet,
-  Pressable
+  Pressable,
+  Platform
 } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   UserRound,
@@ -31,17 +32,20 @@ type MenuItemProps = {
   title: string;
   subtitle: string;
   onPress: () => void;
+  showDot?: boolean;
 };
 
 function MenuItem({
   icon,
   title,
   subtitle,
-  onPress
+  onPress,
+  showDot = false
 }: MenuItemProps) {
   const { colors } = useTheme();
+  const updateInfo = Updates.useUpdates();
 
-  return (
+return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
@@ -57,9 +61,10 @@ function MenuItem({
         {icon}
       </View>
       <View style={styles.menuContent}>
-        <AppText size={14} variant="semibold">
-          {title}
-        </AppText>
+        <View style={styles.menuTitleRow}>
+          <AppText size={14} variant="semibold">{title}</AppText>
+          {showDot ? <View style={[styles.updateDot, { backgroundColor: colors.expense }]} /> : null}
+        </View>
         <AppText size={11} color={colors.textSecondary}>
           {subtitle}
         </AppText>
@@ -73,9 +78,25 @@ function MenuItem({
 }
 
 import { APP_CONFIG } from "@/constants/app";
+import { checkLatestApkRelease } from "@/features/updates/apk-update.service";
+import * as Updates from "expo-updates";
 
 export default function MoreScreen() {
   const { colors } = useTheme();
+  const updateInfo = Updates.useUpdates();
+  const [hasApkUpdate, setHasApkUpdate] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (Platform.OS === "android") {
+      checkLatestApkRelease(APP_CONFIG.version)
+        .then((release) => { if (active) setHasApkUpdate(release.isUpdateAvailable); })
+        .catch(() => { if (active) setHasApkUpdate(false); });
+    } else {
+      setHasApkUpdate(false);
+    }
+    return () => { active = false; };
+  }, []));
 
   return (
     <SafeAreaView
@@ -233,6 +254,7 @@ export default function MoreScreen() {
               icon={<Info size={19} color={colors.primary} />}
               title="About PaisaKeeper"
               subtitle="Your Money. Your Control."
+              showDot={hasApkUpdate || updateInfo.isUpdateAvailable || updateInfo.isUpdatePending || updateInfo.isDownloading}
               onPress={() => router.push("/about")}
             />
           </AppCard>
@@ -309,6 +331,16 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4
   },
+  menuTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7
+  },
+  updateDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4
+  },
   separator: {
     height: StyleSheet.hairlineWidth,
     marginHorizontal: 9
@@ -319,5 +351,9 @@ const styles = StyleSheet.create({
     paddingTop: 8
   }
 });
+
+
+
+
 
 
