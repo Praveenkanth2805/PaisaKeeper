@@ -1,4 +1,4 @@
-
+﻿
 import React, { useCallback, useState } from "react";
 import {
   View,
@@ -191,7 +191,7 @@ export default function MoreScreen() {
 
         <View style={styles.section}>
           <AppText size={15} variant="bold" style={styles.sectionTitle}>
-            Reports and insights
+            Reports and Analytics
           </AppText>
           <AppCard padding={8}>
             <MenuItem
