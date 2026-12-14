@@ -24,7 +24,9 @@ import {
 } from "@/features/notifications/notification-preferences.repository";
 import {
   hasNotificationPermission,
-  requestNotificationPermission
+  requestNotificationPermission,
+  hasExactAlarmPermission,
+  requestExactAlarmPermission
 } from "@/features/notifications/notification.service";
 import { rebuildBillReminderSchedules } from "@/features/notifications/bill-reminder.utils";
 
@@ -43,7 +45,7 @@ export default function SettingsScreen() {
   const [savingAlerts, setSavingAlerts] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [permissionModalVisible, setPermissionModalVisible] = useState(false);
-
+  const [exactAlarmModalVisible, setExactAlarmModalVisible] = useState(false);
   useEffect(() => {
     let active = true;
 
@@ -83,36 +85,40 @@ export default function SettingsScreen() {
     };
   }, []);
 
-  const handleNotificationsChange = async (enabled: boolean) => {
-    if (!preferences || savingNotifications || savingAlerts) return;
+const handleNotificationsChange = async (enabled: boolean) => {
+  if (!preferences || savingNotifications || savingAlerts) return;
 
-    setSavingNotifications(true);
+  setSavingNotifications(true);
 
-    try {
-      if (enabled) {
-        const granted = await requestNotificationPermission();
+  try {
+    if (enabled) {
+      const granted = await requestNotificationPermission();
 
-        if (!granted) {
-          setPermissionModalVisible(true);
-          return;
-        }
+      if (!granted) {
+        setPermissionModalVisible(true);
+        return;
       }
 
-      await notificationPreferencesRepository.updateNotificationsEnabled(enabled);
-      await rebuildBillReminderSchedules(enabled);
-
-      setPreferences(await notificationPreferencesRepository.get());
-    } catch (error) {
-      try {
-        setPreferences(await notificationPreferencesRepository.get());
-      } catch {}
-
-      const message = error instanceof Error ? error.message : String(error);
-      Alert.alert("Unable to update setting", message);
-    } finally {
-      setSavingNotifications(false);
+      if (!(await hasExactAlarmPermission())) {
+        setExactAlarmModalVisible(true);
+      }
     }
-  };
+
+    await notificationPreferencesRepository.updateNotificationsEnabled(enabled);
+    await rebuildBillReminderSchedules(enabled);
+
+    setPreferences(await notificationPreferencesRepository.get());
+  } catch (error) {
+    try {
+      setPreferences(await notificationPreferencesRepository.get());
+    } catch {}
+
+    const message = error instanceof Error ? error.message : String(error);
+    Alert.alert("Unable to update setting", message);
+  } finally {
+    setSavingNotifications(false);
+  }
+};
 
   const handleBudgetAlertsChange = async (enabled: boolean) => {
     if (!preferences || savingAlerts || savingNotifications) return;
@@ -259,6 +265,37 @@ export default function SettingsScreen() {
         }}
         onCancel={() => setPermissionModalVisible(false)}
       />
+<ConfirmModal
+  visible={exactAlarmModalVisible}
+  title="Allow precise reminders?"
+  message="Android may delay bill reminders without Exact Alarm access. Allow this permission to receive reminders closer to their scheduled time. Notifications can still work without it."
+  confirmText="Allow Access"
+  cancelText="Not Now"
+  confirmButtonVariant="primary"
+  variant="warning"
+  icon="warning"
+  onConfirm={async () => {
+    try {
+      const granted = await requestExactAlarmPermission();
+
+      setExactAlarmModalVisible(false);
+
+      if (!granted) {
+        Alert.alert(
+          "Exact Alarm not enabled",
+          "You can enable it later in Android app settings. Notifications remain enabled."
+        );
+      }
+    } catch {
+      setExactAlarmModalVisible(false);
+      Alert.alert(
+        "Unable to open settings",
+        "Please enable Alarms & reminders manually in PaisaKeeper app settings."
+      );
+    }
+  }}
+  onCancel={() => setExactAlarmModalVisible(false)}
+/>
     </SafeAreaView>
   );
 }

@@ -379,8 +379,15 @@ async function addReminder() {
           }
         } else {
           await billReminderRepository.setEnabled(item.id, true);
-          const updated = await billReminderRepository.getById(item.id);
-          if (updated) await schedule(updated);
+
+          try {
+            const updated = await billReminderRepository.getById(item.id);
+            if (!updated) throw new Error("Unable to load the resumed reminder.");
+            await schedule(updated);
+          } catch (error) {
+            await billReminderRepository.setEnabled(item.id, false);
+            throw error;
+          }
         }
       });
 

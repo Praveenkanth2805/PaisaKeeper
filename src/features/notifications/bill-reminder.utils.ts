@@ -8,6 +8,7 @@ import {
   scheduleLocalNotification,
   cancelNotifications,
   getScheduledNotifications,
+  getPresentedNotifications,
   hasNotificationPermission
 } from "./notification.service";
 import { notificationPreferencesRepository } from "./notification-preferences.repository";
@@ -208,7 +209,7 @@ export function withBillReminderLock<T>(
 }
 
 async function refreshReminderInternal(reminder: BillReminder): Promise<void> {
-  if (!reminder.isEnabled || reminder.repeatFrequency === "once") return;
+  if (!reminder.isEnabled) return;
 
   const [scheduled, inboxRows] = await Promise.all([
     getScheduledNotifications(),
@@ -305,6 +306,16 @@ export async function refreshBillReminderSchedules(): Promise<void> {
     await rebuildBillReminderSchedules(false);
     return;
   }
+
+  const [scheduledNotifications, presentedNotifications] = await Promise.all([
+    getScheduledNotifications(),
+    getPresentedNotifications()
+  ]);
+
+  await notificationInboxRepository.reconcileBillReminderStatuses(
+    scheduledNotifications.map((item) => item.identifier),
+    presentedNotifications.map((item) => item.request.identifier)
+  );
 
   const reminders = await billReminderRepository.getAll();
 

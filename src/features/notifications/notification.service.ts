@@ -43,6 +43,20 @@ export async function hasNotificationPermission(): Promise<boolean> {
   return granted;
 }
 
+export async function hasExactAlarmPermission(): Promise<boolean> {
+  if (Platform.OS !== "android" || isExpoGo) return true;
+
+  const { granted } = await Notifications.getExactAlarmPermissionsAsync();
+  return granted;
+}
+
+export async function requestExactAlarmPermission(): Promise<boolean> {
+  if (Platform.OS !== "android" || isExpoGo) return true;
+
+  const { granted } = await Notifications.requestExactAlarmPermissionsAsync();
+  return granted;
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
   const current = await Notifications.getPermissionsAsync();
 
@@ -120,4 +134,8 @@ export async function cancelAllNotifications(): Promise<void> {
 
 export async function getScheduledNotifications() {
   return Notifications.getAllScheduledNotificationsAsync();
+}
+
+export async function getPresentedNotifications() {
+  return Notifications.getPresentedNotificationsAsync();
 }

@@ -3,13 +3,13 @@ import {
   ScrollView, StyleSheet, Text, TouchableOpacity, View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Bell, CheckCheck, Clock, CircleCheck } from "lucide-react-native";
+import { Bell, CheckCheck, Clock, CircleCheck, ClockAlert } from "lucide-react-native";
 import { AppHeader } from "@/components/common/AppHeader";
 import { useTheme } from "@/hooks/useTheme";
 import { notificationInboxRepository } from "@/features/notifications/notification-inbox.repository";
 import type { InboxNotification } from "@/features/notifications/notification-inbox.types";
 
-type Filter = "all" | "unread" | "upcoming";
+type Filter = "all" | "unread" | "upcoming" | "missed";
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -70,6 +70,7 @@ export default function NotificationsScreen() {
       return item.status === "delivered" && !item.readAt;
     }
     if (filter === "upcoming") return item.status === "scheduled" && item.type !== "budget";
+    if (filter === "missed") return item.status === "missed";
     return true;
   });
 
@@ -93,7 +94,8 @@ export default function NotificationsScreen() {
           {([
             ["all", "All"],
             ["unread", "Unread"],
-            ["upcoming", "Upcoming"]
+            ["upcoming", "Upcoming"],
+            ["missed", "Missed"]
           ] as const).map(([value, label]) => (
             <TouchableOpacity
               key={value}
@@ -120,7 +122,9 @@ export default function NotificationsScreen() {
                 ? "Your upcoming reminders will appear here."
                 : filter === "unread"
                   ? "You are all caught up."
-                  : "Your notifications will appear here."}
+                  : filter === "missed"
+                    ? "No reminders with unconfirmed delivery."
+                    : "Your notifications will appear here."}
             </Text>
           </View>
         ) : (
@@ -128,6 +132,7 @@ export default function NotificationsScreen() {
             {filteredItems.map((item) => {
               const isUpcoming = item.status === "scheduled" && item.type !== "budget";
               const isPendingConfirmation = item.status === "scheduled" && item.type === "budget";
+              const isMissed = item.status === "missed";
               const isUnread = item.status === "delivered" && !item.readAt;
 
               return (
@@ -140,7 +145,9 @@ export default function NotificationsScreen() {
                   <View style={styles.notificationIcon}>
                     {isUpcoming
                       ? <Clock size={19} color={colors.primary} />
-                      : <CircleCheck size={19} color={colors.primary} />}
+                      : isMissed
+                        ? <ClockAlert size={19} color={colors.textMuted} />
+                        : <CircleCheck size={19} color={colors.primary} />}
                   </View>
                   <View style={styles.notificationContent}>
                     <View style={styles.notificationHeading}>
@@ -154,7 +161,9 @@ export default function NotificationsScreen() {
                         ? `Scheduled · ${formatDate(item.scheduledFor)}`
                         : isPendingConfirmation
                           ? `Sent · Delivery not confirmed`
-                          : `Received · ${formatDate(item.deliveredAt ?? item.scheduledFor)}`}
+                          : isMissed
+                            ? `Missed · Delivery not confirmed`
+                            : `Received · ${formatDate(item.deliveredAt ?? item.scheduledFor)}`}
                     </Text>
                     {isUnread && <Text style={styles.unreadLabel}>Tap to mark as read</Text>}
                   </View>

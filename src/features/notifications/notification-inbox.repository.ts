@@ -62,7 +62,7 @@ async createDelivered(input: CreateInboxNotificationInput): Promise<string> {
     const db = await getDatabase();
     return db.getAllAsync<InboxNotification>(
       `SELECT * FROM notification_inbox
-       WHERE status IN ('scheduled', 'delivered')
+       WHERE status IN ('scheduled', 'delivered', 'missed')
        ORDER BY
          CASE WHEN status = 'delivered' THEN 0 ELSE 1 END,
          COALESCE(deliveredAt, scheduledFor) DESC`
@@ -95,6 +95,41 @@ async createDelivered(input: CreateInboxNotificationInput): Promise<string> {
        SET status = 'delivered', deliveredAt = COALESCE(deliveredAt, ?)
        WHERE id = ? AND status = 'scheduled'`,
       [new Date().toISOString(), id]
+    );
+  },
+
+  async reconcileBillReminderStatuses(
+    scheduledIds: string[],
+    presentedIds: string[]
+  ): Promise<void> {
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+    const presented = [...new Set(presentedIds)];
+    const active = [...new Set([...scheduledIds, ...presented])];
+
+    if (presented.length > 0) {
+      const placeholders = presented.map(() => "?").join(",");
+      await db.runAsync(
+        `UPDATE notification_inbox
+         SET status = 'delivered', deliveredAt = COALESCE(deliveredAt, ?)
+         WHERE type = 'bill' AND status = 'scheduled'
+           AND notificationId IN (${placeholders})`,
+        [now, ...presented]
+      );
+    }
+
+    const exclusion = active.length > 0
+      ? `AND notificationId IS NOT NULL AND notificationId NOT IN (${active.map(() => "?").join(",")})`
+      : "AND notificationId IS NOT NULL";
+
+    await db.runAsync(
+      `UPDATE notification_inbox
+       SET status = 'missed'
+       WHERE type = 'bill'
+         AND status = 'scheduled'
+         AND scheduledFor < ?
+         ${exclusion}`,
+      [now, ...active]
     );
   },
 

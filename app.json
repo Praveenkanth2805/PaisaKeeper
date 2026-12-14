@@ -1,4 +1,4 @@
-{
+﻿{
   "expo": {
     "name": "PaisaKeeper",
     "slug": "paisakeeper",
@@ -36,6 +36,9 @@
       "bundleIdentifier": "com.paisakeeper.finance"
     },
     "android": {
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "package": "com.paisakeeper.finance",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icons/paisakeeper-adaptive-icon.png",

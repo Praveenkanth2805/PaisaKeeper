@@ -1,4 +1,8 @@
-export type InboxNotificationStatus = "scheduled" | "delivered" | "cancelled";
+export type InboxNotificationStatus =
+  | "scheduled"
+  | "delivered"
+  | "cancelled"
+  | "missed";
 
 export type InboxNotification = {
   id: string;
