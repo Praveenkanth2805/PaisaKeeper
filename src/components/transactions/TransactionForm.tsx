@@ -31,6 +31,7 @@ import type {
   PaymentMethod
 } from "@/types/transaction.types";
 import { radius, spacing } from "@/theme";
+import { transactionRepository } from "@/database/repositories/transaction.repository";
 
 type Props = {
   initialTransaction?: Transaction;
@@ -123,6 +124,7 @@ const accountOptions = accounts.filter(
     initialTransaction?.description ?? ""
   );
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [recentCategoryIds, setRecentCategoryIds] = useState<string[]>([]);
   const [categoryId, setCategoryId] = useState(
     initialTransaction?.categoryId ?? "food"
   );
@@ -164,6 +166,28 @@ const [destinationAccountId, setDestinationAccountId] = useState(
   });
 }, [hydrateAccounts]);
 
+useEffect(() => {
+  let cancelled = false;
+
+  if (type === "transfer") {
+    setRecentCategoryIds([]);
+    return;
+  }
+
+  transactionRepository
+    .getRecentCategoryIds(type)
+    .then((ids) => {
+      if (!cancelled) setRecentCategoryIds(ids);
+    })
+    .catch(() => {
+      if (!cancelled) setRecentCategoryIds([]);
+    });
+
+  return () => {
+    cancelled = true;
+  };
+}, [type]);
+
   useEffect(() => {
     void hydrateCategories().catch(() => {
       setErrors((previous) => ({
@@ -190,27 +214,37 @@ useEffect(() => {
   }
 }, [isAccountsHydrated, accounts, accountId, destinationAccountId]);
 
-  const categories = useMemo(
-    () => {
-      const filtered = storedCategories.filter(
-        (category) =>
-          category.type === type &&
-          !category.deletedAt &&
-          (!category.isArchived || category.id === categoryId)
-      );
-
-      return filtered.sort((a, b) => {
-        const aDefault = defaultCategoryIds.has(a.id);
-        const bDefault = defaultCategoryIds.has(b.id);
-
-        if (aDefault !== bDefault) return aDefault ? 1 : -1;
-        if (aDefault) return 0;
-
-        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
-      });
-    },
-    [storedCategories, type, categoryId]
+const categories = useMemo(() => {
+  const filtered = storedCategories.filter(
+    (category) =>
+      category.type === type &&
+      !category.deletedAt &&
+      (!category.isArchived || category.id === categoryId)
   );
+
+  const recentOrder = new Map(
+    recentCategoryIds.map((id, index) => [id, index])
+  );
+
+  return filtered.sort((a, b) => {
+    const aRecent = recentOrder.has(a.id);
+    const bRecent = recentOrder.has(b.id);
+
+    if (aRecent !== bRecent) return aRecent ? -1 : 1;
+
+    if (aRecent && bRecent) {
+      return recentOrder.get(a.id)! - recentOrder.get(b.id)!;
+    }
+
+    const aDefault = defaultCategoryIds.has(a.id);
+    const bDefault = defaultCategoryIds.has(b.id);
+
+    if (aDefault !== bDefault) return aDefault ? 1 : -1;
+    if (aDefault) return 0;
+
+    return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  });
+}, [storedCategories, type, categoryId, recentCategoryIds]);
 
   const visibleCategories = useMemo(() => {
     if (showAllCategories) return categories;

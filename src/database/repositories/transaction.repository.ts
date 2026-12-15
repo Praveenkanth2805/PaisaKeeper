@@ -50,6 +50,25 @@ export const transactionRepository = {
     return rows.map(mapTransaction);
   },
 
+async getRecentCategoryIds(
+  type: "income" | "expense"
+): Promise<string[]> {
+  const db = await getDatabase();
+
+  const rows = await db.getAllAsync<{ categoryId: string }>(
+    `SELECT categoryId
+     FROM transactions
+     WHERE deletedAt IS NULL
+       AND type = ?
+       AND categoryId IS NOT NULL
+     GROUP BY categoryId
+     ORDER BY MAX(updatedAt) DESC`,
+    type
+  );
+
+  return rows.map((row) => row.categoryId);
+},
+
   async getById(id: string): Promise<Transaction | null> {
     const db = await getDatabase();
 
