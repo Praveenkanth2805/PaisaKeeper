@@ -8,7 +8,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  Archive,
   BriefcaseBusiness,
   Car,
   ChartNoAxesCombined,
@@ -62,6 +61,10 @@ export default function AnalyticsScreen() {
   const { colors } = useTheme();
 
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
+    null,
+  );
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
     null,
   );
 
@@ -223,12 +226,34 @@ export default function AnalyticsScreen() {
       savingsRate,
       categoryTotals,
       categoryExpenseTotal,
+      categoryTransactions,
       monthlyTrend,
       totalIncome,
       totalExpense,
       transactionCount: currentMonthTransactions.length,
     };
   }, [transactions, categories, colors.textSecondary, selectedAccountId]);
+
+  const accountNameMap = useMemo(
+    () => new Map(accounts.map((account) => [account.id, account.name])),
+    [accounts],
+  );
+
+  const selectedCategoryTransactions = useMemo(
+    () =>
+      analytics.categoryTransactions
+        .filter(
+          (transaction) =>
+            selectedCategoryId === null ||
+            transaction.categoryId === selectedCategoryId,
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.transactionDate).getTime() -
+            new Date(a.transactionDate).getTime(),
+        ),
+    [analytics.categoryTransactions, selectedCategoryId],
+  );
 
   const maxMonthlyValue = Math.max(
     ...analytics.monthlyTrend.flatMap((item) => [item.income, item.expense]),
@@ -446,7 +471,10 @@ export default function AnalyticsScreen() {
             contentContainerStyle={styles.accountFilters}
           >
             <Pressable
-              onPress={() => setSelectedAccountId(null)}
+              onPress={() => {
+                setSelectedAccountId(null);
+                setSelectedCategoryId(null);
+              }}
               style={[
                 styles.accountChip,
                 {
@@ -455,9 +483,7 @@ export default function AnalyticsScreen() {
                       ? colors.primarySoft
                       : colors.surface,
                   borderColor:
-                    selectedAccountId === null
-                      ? colors.primary
-                      : colors.border,
+                    selectedAccountId === null ? colors.primary : colors.border,
                 },
               ]}
             >
@@ -480,16 +506,17 @@ export default function AnalyticsScreen() {
               return (
                 <Pressable
                   key={account.id}
-                  onPress={() => setSelectedAccountId(account.id)}
+                  onPress={() => {
+                    setSelectedAccountId(account.id);
+                    setSelectedCategoryId(null);
+                  }}
                   style={[
                     styles.accountChip,
                     {
                       backgroundColor: selected
                         ? colors.primarySoft
                         : colors.surface,
-                      borderColor: selected
-                        ? colors.primary
-                        : colors.border,
+                      borderColor: selected ? colors.primary : colors.border,
                     },
                   ]}
                 >
@@ -504,7 +531,72 @@ export default function AnalyticsScreen() {
               );
             })}
           </ScrollView>
+          <View style={styles.filterSection}>
+            <AppText size={12} variant="semibold">
+              Filter by category
+            </AppText>
 
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.accountFilters}
+            >
+              <Pressable
+                onPress={() => setSelectedCategoryId(null)}
+                style={[
+                  styles.accountChip,
+                  {
+                    backgroundColor:
+                      selectedCategoryId === null
+                        ? colors.primarySoft
+                        : colors.surface,
+                    borderColor:
+                      selectedCategoryId === null
+                        ? colors.primary
+                        : colors.border,
+                  },
+                ]}
+              >
+                <AppText
+                  size={12}
+                  color={
+                    selectedCategoryId === null
+                      ? colors.primary
+                      : colors.textSecondary
+                  }
+                >
+                  All categories
+                </AppText>
+              </Pressable>
+
+              {analytics.categoryTotals.map((category) => {
+                const selected = selectedCategoryId === category.id;
+
+                return (
+                  <Pressable
+                    key={category.id}
+                    onPress={() => setSelectedCategoryId(category.id)}
+                    style={[
+                      styles.accountChip,
+                      {
+                        backgroundColor: selected
+                          ? colors.primarySoft
+                          : colors.surface,
+                        borderColor: selected ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <AppText
+                      size={12}
+                      color={selected ? colors.primary : colors.textSecondary}
+                    >
+                      {category.name}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
           {analytics.categoryTotals.length === 0 ? (
             <View style={styles.emptyState}>
               <AppText size={13} color={colors.textSecondary}>
@@ -567,6 +659,75 @@ export default function AnalyticsScreen() {
               );
             })
           )}
+          <View style={styles.transactionSection}>
+            <View style={styles.sectionHeader}>
+              <AppText size={15} variant="bold">
+                {selectedCategoryId
+                  ? "Category transactions"
+                  : "Categorized expense transactions"}
+              </AppText>
+
+              <AppText size={11} color={colors.textSecondary}>
+                {selectedCategoryTransactions.length} transactions
+              </AppText>
+            </View>
+
+            {selectedCategoryTransactions.length === 0 ? (
+              <View style={styles.emptyState}>
+                <AppText size={12} color={colors.textSecondary}>
+                  No transactions found for this selection.
+                </AppText>
+              </View>
+            ) : (
+              selectedCategoryTransactions.map((transaction) => (
+                <View key={transaction.id} style={styles.transactionItem}>
+                  <View style={styles.transactionInfo}>
+                    <AppText size={13} variant="semibold" numberOfLines={1}>
+                      {transaction.title}
+                    </AppText>
+
+                    {transaction.description ? (
+                      <AppText
+                        size={11}
+                        color={colors.textSecondary}
+                        numberOfLines={1}
+                      >
+                        {transaction.description}
+                      </AppText>
+                    ) : null}
+
+                    <View style={styles.transactionMeta}>
+                      <AppText size={10} color={colors.textSecondary}>
+                        {new Date(
+                          transaction.transactionDate,
+                        ).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </AppText>
+
+                      <View
+                        style={[
+                          styles.accountLabel,
+                          { backgroundColor: colors.primarySoft },
+                        ]}
+                      >
+                        <AppText size={10} color={colors.primary}>
+                          {accountNameMap.get(transaction.accountId) ??
+                            "Unknown account"}
+                        </AppText>
+                      </View>
+                    </View>
+                  </View>
+
+                  <AppText size={13} variant="semibold" color={colors.expense}>
+                    -{formatCurrency(transaction.amount, { compact: true })}
+                  </AppText>
+                </View>
+              ))
+            )}
+          </View>
         </AppCard>
 
         <AppCard style={styles.sectionCard}>
@@ -814,5 +975,36 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderWidth: 1,
     borderRadius: 20,
+  },
+  filterSection: {
+    gap: 10,
+  },
+  transactionSection: {
+    gap: 14,
+    marginTop: 8,
+  },
+  transactionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(128,128,128,0.25)",
+  },
+  transactionInfo: {
+    flex: 1,
+    gap: 5,
+  },
+  transactionMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  accountLabel: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
 });
