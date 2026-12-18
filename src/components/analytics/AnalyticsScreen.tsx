@@ -453,367 +453,251 @@ export default function AnalyticsScreen() {
         </AppCard>
 
         <AppCard style={styles.sectionCard}>
-          <View className="gap-4">
-            <View className="flex-row items-center justify-between">
-              <View className="flex-1 gap-1">
-                <AppText size={17} variant="bold">
-                  Spending by category
-                </AppText>
-                <AppText size={11} color={colors.textSecondary}>
-                  Track where your money goes
-                </AppText>
-              </View>
-              <View
-                className="h-10 w-10 items-center justify-center rounded-xl"
-                style={{ backgroundColor: colors.primarySoft }}
-              >
-                <Wallet size={20} color={colors.primary} />
-              </View>
-            </View>
-
-            <View
-              className="rounded-2xl p-4 gap-2"
-              style={{ backgroundColor: colors.primarySoft }}
-            >
+          <View style={styles.sectionHeader}>
+            <View>
+              <AppText size={16} variant="bold">
+                Spending by category
+              </AppText>
               <AppText size={11} color={colors.textSecondary}>
-                Total categorized spending
+                This month's expenses
               </AppText>
-              <AppText size={25} variant="bold">
-                {formatCurrency(analytics.categoryExpenseTotal)}
-              </AppText>
-              <View className="flex-row items-center justify-between">
-                <AppText size={11} color={colors.textSecondary}>
-                  {analytics.categoryTotals.length} categories
-                </AppText>
-                <AppText size={11} color={colors.textSecondary}>
-                  {analytics.categoryTransactions.length} transactions
-                </AppText>
-              </View>
             </View>
+            <Wallet size={19} color={colors.primary} />
+          </View>
 
-            <View className="gap-3">
-              <View className="flex-row items-center justify-between">
-                <AppText size={13} variant="semibold">
-                  Select account
-                </AppText>
-                <AppText size={10} color={colors.textSecondary}>
-                  {selectedAccountId
-                    ? "Account selected"
-                    : "All accounts"}
-                </AppText>
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.accountFilters}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.accountFilters}
+          >
+            <Pressable
+              onPress={() => {
+                setSelectedAccountId(null);
+                setSelectedCategoryId(null);
+              }}
+              style={[
+                styles.accountChip,
+                {
+                  backgroundColor:
+                    selectedAccountId === null
+                      ? colors.primarySoft
+                      : colors.surface,
+                  borderColor:
+                    selectedAccountId === null ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <AppText
+                size={12}
+                variant="medium"
+                color={
+                  selectedAccountId === null
+                    ? colors.primary
+                    : colors.textSecondary
+                }
               >
+                Overall
+              </AppText>
+            </Pressable>
+
+            {activeAccounts.map((account) => {
+              const selected = selectedAccountId === account.id;
+
+              return (
                 <Pressable
+                  key={account.id}
                   onPress={() => {
-                    setSelectedAccountId(null);
+                    setSelectedAccountId(account.id);
                     setSelectedCategoryId(null);
                   }}
-                  className="rounded-full border px-4 py-2.5"
-                  style={{
+                  style={[
+                    styles.accountChip,
+                    {
+                      backgroundColor: selected
+                        ? colors.primarySoft
+                        : colors.surface,
+                      borderColor: selected ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <AppText
+                    size={12}
+                    variant="medium"
+                    color={selected ? colors.primary : colors.textSecondary}
+                  >
+                    {account.name}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <View style={styles.filterSection}>
+            <AppText size={12} variant="semibold">
+              Filter by category
+            </AppText>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.accountFilters}
+            >
+              <Pressable
+                onPress={() => setSelectedCategoryId(null)}
+                style={[
+                  styles.accountChip,
+                  {
                     backgroundColor:
-                      selectedAccountId === null
+                      selectedCategoryId === null
                         ? colors.primarySoft
                         : colors.surface,
                     borderColor:
-                      selectedAccountId === null
+                      selectedCategoryId === null
                         ? colors.primary
                         : colors.border,
-                  }}
+                  },
+                ]}
+              >
+                <AppText
+                  size={12}
+                  color={
+                    selectedCategoryId === null
+                      ? colors.primary
+                      : colors.textSecondary
+                  }
                 >
-                  <AppText
-                    size={12}
-                    variant="semibold"
-                    color={
-                      selectedAccountId === null
-                        ? colors.primary
-                        : colors.textSecondary
-                    }
-                  >
-                    Overall
-                  </AppText>
-                </Pressable>
+                  All categories
+                </AppText>
+              </Pressable>
 
-                {activeAccounts.map((account) => {
-                  const selected = selectedAccountId === account.id;
+              {analytics.categoryTotals.map((category) => {
+                const selected = selectedCategoryId === category.id;
 
-                  return (
-                    <Pressable
-                      key={account.id}
-                      onPress={() => {
-                        setSelectedAccountId(account.id);
-                        setSelectedCategoryId(null);
-                      }}
-                      className="rounded-full border px-4 py-2.5"
-                      style={{
+                return (
+                  <Pressable
+                    key={category.id}
+                    onPress={() => setSelectedCategoryId(category.id)}
+                    style={[
+                      styles.accountChip,
+                      {
                         backgroundColor: selected
                           ? colors.primarySoft
                           : colors.surface,
-                        borderColor: selected
-                          ? colors.primary
-                          : colors.border,
-                      }}
-                    >
-                      <AppText
-                        size={12}
-                        variant="semibold"
-                        color={
-                          selected ? colors.primary : colors.textSecondary
-                        }
-                      >
-                        {account.name}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            <View className="gap-3">
-              <AppText size={13} variant="semibold">
-                Filter by category
-              </AppText>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.accountFilters}
-              >
-                <Pressable
-                  onPress={() => setSelectedCategoryId(null)}
-                  className="rounded-full border px-4 py-2"
-                  style={{
-                    backgroundColor:
-                      selectedCategoryId === null
-                        ? colors.primary
-                        : colors.surface,
-                    borderColor:
-                      selectedCategoryId === null
-                        ? colors.primary
-                        : colors.border,
-                  }}
-                >
-                  <AppText
-                    size={11}
-                    variant="semibold"
-                    color={
-                      selectedCategoryId === null
-                        ? "#FFFFFF"
-                        : colors.textSecondary
-                    }
+                        borderColor: selected ? colors.primary : colors.border,
+                      },
+                    ]}
                   >
-                    All
-                  </AppText>
-                </Pressable>
-
-                {analytics.categoryTotals.map((category) => {
-                  const selected = selectedCategoryId === category.id;
-
-                  return (
-                    <Pressable
-                      key={category.id}
-                      onPress={() => setSelectedCategoryId(category.id)}
-                      className="rounded-full border px-4 py-2"
-                      style={{
-                        backgroundColor: selected
-                          ? colors.primary
-                          : colors.surface,
-                        borderColor: selected
-                          ? colors.primary
-                          : colors.border,
-                      }}
+                    <AppText
+                      size={12}
+                      color={selected ? colors.primary : colors.textSecondary}
                     >
-                      <AppText
-                        size={11}
-                        variant="medium"
-                        color={
-                          selected ? "#FFFFFF" : colors.textSecondary
-                        }
+                      {category.name}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+          {analytics.categoryTotals.length === 0 ? (
+            <View style={styles.emptyState}>
+              <AppText size={13} color={colors.textSecondary}>
+                No expense data available for this selection this month.
+              </AppText>
+            </View>
+          ) : (
+            analytics.categoryTotals.map((category) => {
+              const percentage =
+                analytics.categoryExpenseTotal > 0
+                  ? (category.amount / analytics.categoryExpenseTotal) * 100
+                  : 0;
+
+              const Icon =
+                categoryIcons[category.icon as keyof typeof categoryIcons] ??
+                CircleEllipsis;
+
+              return (
+                <View key={category.id} style={styles.categoryItem}>
+                  <View style={styles.categoryTop}>
+                    <View style={styles.categoryName}>
+                      <View
+                        style={[
+                          styles.categoryIcon,
+                          { backgroundColor: `${category.color}20` },
+                        ]}
                       >
+                        <Icon size={17} color={category.color} />
+                      </View>
+                      <AppText size={13} variant="semibold">
                         {category.name}
                       </AppText>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            <View className="gap-4">
-              <View className="flex-row items-center justify-between">
-                <AppText size={14} variant="bold">
-                  Category breakdown
-                </AppText>
-                <AppText size={10} color={colors.textSecondary}>
-                  Highest first
-                </AppText>
-              </View>
-
-              {analytics.categoryTotals.length === 0 ? (
-                <View className="items-center justify-center rounded-2xl py-8">
-                  <Wallet size={30} color={colors.textSecondary} />
-                  <AppText
-                    size={12}
-                    color={colors.textSecondary}
-                  >
-                    No expense data available for this selection.
-                  </AppText>
-                </View>
-              ) : (
-                analytics.categoryTotals.map((category) => {
-                  const percentage =
-                    analytics.categoryExpenseTotal > 0
-                      ? (category.amount /
-                          analytics.categoryExpenseTotal) *
-                        100
-                      : 0;
-
-                  const Icon =
-                    categoryIcons[
-                      category.icon as keyof typeof categoryIcons
-                    ] ?? CircleEllipsis;
-
-                  const selected = selectedCategoryId === category.id;
-
-                  return (
-                    <Pressable
-                      key={category.id}
-                      onPress={() =>
-                        setSelectedCategoryId(
-                          selected ? null : category.id,
-                        )
-                      }
-                      className="rounded-2xl border p-3.5 gap-3"
-                      style={{
-                        backgroundColor: selected
-                          ? colors.primarySoft
-                          : colors.surface,
-                        borderColor: selected
-                          ? colors.primary
-                          : colors.border,
-                      }}
-                    >
-                      <View className="flex-row items-center gap-3">
-                        <View
-                          className="h-11 w-11 items-center justify-center rounded-xl"
-                          style={{
-                            backgroundColor: `${category.color}20`,
-                          }}
-                        >
-                          <Icon size={20} color={category.color} />
-                        </View>
-
-                        <View className="flex-1 gap-1">
-                          <AppText size={13} variant="semibold">
-                            {category.name}
-                          </AppText>
-                          <AppText
-                            size={10}
-                            color={colors.textSecondary}
-                          >
-                            {percentage.toFixed(1)}% of spending
-                          </AppText>
-                        </View>
-
-                        <View className="items-end gap-1">
-                          <AppText size={14} variant="bold">
-                            {formatCurrency(category.amount, {
-                              compact: true,
-                            })}
-                          </AppText>
-                          <AppText
-                            size={10}
-                            color={colors.textSecondary}
-                          >
-                            {percentage.toFixed(1)}%
-                          </AppText>
-                        </View>
-                      </View>
-
-                      <View
-                        className="h-2 overflow-hidden rounded-full"
-                        style={{
-                          backgroundColor: colors.surfaceSecondary,
-                        }}
-                      >
-                        <View
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.min(percentage, 100)}%`,
-                            backgroundColor: category.color,
-                          }}
-                        />
-                      </View>
-                    </Pressable>
-                  );
-                })
-              )}
-            </View>
-
-            <View
-              className="h-px"
-              style={{ backgroundColor: colors.border }}
-            />
-
-            <View className="gap-3">
-              <View className="flex-row items-center justify-between">
-                <View className="flex-1">
-                  <AppText size={14} variant="bold">
-                    {selectedCategoryId
-                      ? "Category transactions"
-                      : "Recent transactions"}
-                  </AppText>
-                  <AppText size={10} color={colors.textSecondary}>
-                    Your spending history
-                  </AppText>
-                </View>
-                <View
-                  className="rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: colors.primarySoft }}
-                >
-                  <AppText size={10} color={colors.primary}>
-                    {selectedCategoryTransactions.length} items
-                  </AppText>
-                </View>
-              </View>
-
-              {selectedCategoryTransactions.length === 0 ? (
-                <View className="items-center py-6">
-                  <AppText size={12} color={colors.textSecondary}>
-                    No transactions found for this selection.
-                  </AppText>
-                </View>
-              ) : (
-                selectedCategoryTransactions.map((transaction) => (
+                    </View>
+                    <View style={styles.categoryAmount}>
+                      <AppText size={13} variant="semibold">
+                        {formatCurrency(category.amount, { compact: true })}
+                      </AppText>
+                      <AppText size={10} color={colors.textSecondary}>
+                        {percentage.toFixed(1)}%
+                      </AppText>
+                    </View>
+                  </View>
                   <View
-                    key={transaction.id}
-                    className="flex-row items-center gap-3 py-2"
+                    style={[
+                      styles.progressTrack,
+                      { backgroundColor: colors.surfaceSecondary },
+                    ]}
                   >
                     <View
-                      className="h-10 w-10 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: colors.expenseSoft }}
-                    >
-                      <ArrowUpRight
-                        size={19}
-                        color={colors.expense}
-                      />
-                    </View>
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${Math.min(percentage, 100)}%`,
+                          backgroundColor: category.color,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              );
+            })
+          )}
+          <View style={styles.transactionSection}>
+            <View style={styles.sectionHeader}>
+              <AppText size={15} variant="bold">
+                {selectedCategoryId
+                  ? "Category transactions"
+                  : "Categorized expense transactions"}
+              </AppText>
 
-                    <View className="flex-1 gap-1">
+              <AppText size={11} color={colors.textSecondary}>
+                {selectedCategoryTransactions.length} transactions
+              </AppText>
+            </View>
+
+            {selectedCategoryTransactions.length === 0 ? (
+              <View style={styles.emptyState}>
+                <AppText size={12} color={colors.textSecondary}>
+                  No transactions found for this selection.
+                </AppText>
+              </View>
+            ) : (
+              selectedCategoryTransactions.map((transaction) => (
+                <View key={transaction.id} style={styles.transactionItem}>
+                  <View style={styles.transactionInfo}>
+                    <AppText size={13} variant="semibold" numberOfLines={1}>
+                      {transaction.title}
+                    </AppText>
+
+                    {transaction.description ? (
                       <AppText
-                        size={12}
-                        variant="semibold"
+                        size={11}
+                        color={colors.textSecondary}
                         numberOfLines={1}
                       >
-                        {transaction.title}
+                        {transaction.description}
                       </AppText>
-                      <AppText
-                        size={10}
-                        color={colors.textSecondary}
-                      >
+                    ) : null}
+
+                    <View style={styles.transactionMeta}>
+                      <AppText size={10} color={colors.textSecondary}>
                         {new Date(
                           transaction.transactionDate,
                         ).toLocaleDateString("en-IN", {
@@ -821,25 +705,28 @@ export default function AnalyticsScreen() {
                           month: "short",
                           year: "numeric",
                         })}
-                        {" · "}
-                        {accountNameMap.get(transaction.accountId) ??
-                          "Unknown account"}
                       </AppText>
-                    </View>
 
-                    <AppText
-                      size={12}
-                      variant="bold"
-                      color={colors.expense}
-                    >
-                      -{formatCurrency(transaction.amount, {
-                        compact: true,
-                      })}
-                    </AppText>
+                      <View
+                        style={[
+                          styles.accountLabel,
+                          { backgroundColor: colors.primarySoft },
+                        ]}
+                      >
+                        <AppText size={10} color={colors.primary}>
+                          {accountNameMap.get(transaction.accountId) ??
+                            "Unknown account"}
+                        </AppText>
+                      </View>
+                    </View>
                   </View>
-                ))
-              )}
-            </View>
+
+                  <AppText size={13} variant="semibold" color={colors.expense}>
+                    -{formatCurrency(transaction.amount, { compact: true })}
+                  </AppText>
+                </View>
+              ))
+            )}
           </View>
         </AppCard>
 
