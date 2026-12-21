@@ -71,6 +71,193 @@ function validDate(value: string): boolean {
   return Number.isFinite(Date.parse(value));
 }
 
+const CURRENT_TABLE_COLUMNS: Record<typeof BACKUP_TABLE_NAMES[number], readonly string[]> = {
+  accounts: [
+    "id", "name", "type", "openingBalance", "currentBalance", "institution",
+    "accountNumberLastFour", "color", "icon", "isArchived", "showOnHome",
+    "showInAccountList", "showInTransactionHistory", "showInReports",
+    "transactionPermission", "createdAt", "updatedAt", "deletedAt", "version",
+    "syncStatus"
+  ],
+  transactions: [
+    "id", "type", "amount", "title", "description", "categoryId", "accountId",
+    "destinationAccountId", "paymentMethod", "transactionDate", "receiptUri",
+    "isRecurring", "recurringRuleId", "createdAt", "updatedAt", "deletedAt",
+    "version", "syncStatus", "categoryName", "categoryIcon", "categoryColor",
+    "categoryDetail"
+  ],
+  categories: [
+    "id", "name", "icon", "color", "type", "isArchived", "createdAt",
+    "updatedAt", "deletedAt", "version", "syncStatus"
+  ],
+  budgets: ["id", "categoryId", "limitAmount", "month", "createdAt", "updatedAt"],
+  savings_goals: [
+    "id", "name", "targetAmount", "savedAmount", "targetDate", "createdAt",
+    "updatedAt"
+  ],
+  notification_preferences: [
+    "id", "notificationsEnabled", "billRemindersEnabled", "budgetAlertsEnabled",
+    "savingsRemindersEnabled", "recurringRemindersEnabled", "createdAt", "updatedAt"
+  ],
+  bill_reminders: [
+    "id", "title", "amount", "dueDate", "reminderTime", "remindBeforeDays",
+    "repeatFrequency", "selectedDates", "selectedWeekdays", "selectedMonthDays",
+    "isEnabled", "scheduledNotificationId", "lastNotifiedAt", "createdAt",
+    "updatedAt", "deletedAt", "version", "syncStatus"
+  ],
+  notification_inbox: [
+    "id", "notificationId", "type", "title", "body", "data", "scheduledFor",
+    "status", "createdAt", "deliveredAt", "readAt"
+  ],
+  budget_alert_history: ["id", "budgetId", "month", "threshold", "createdAt"]
+};
+
+function validateCurrentTableColumns(data: Record<string, unknown>): void {
+  for (const table of BACKUP_TABLE_NAMES) {
+    const rows = data[table] as BackupRow[];
+    const expected = new Set(CURRENT_TABLE_COLUMNS[table]);
+
+    for (let index = 0; index < rows.length; index++) {
+      const rowColumns = new Set(Object.keys(rows[index]));
+      const missing = CURRENT_TABLE_COLUMNS[table].filter((column) => !rowColumns.has(column));
+      const unknown = [...rowColumns].filter((column) => !expected.has(column));
+
+      if (missing.length) {
+        fail(`Backup table "${table}" row ${index} is missing current columns: ${missing.join(", ")}.`);
+      }
+      if (unknown.length) {
+        fail(`Backup table "${table}" row ${index} has unsupported columns: ${unknown.join(", ")}.`);
+      }
+    }
+  }
+}
+
+function tableRows(data: Record<string, unknown>, table: string): BackupRow[] | null {
+  const value = data[table];
+  if (!Array.isArray(value)) return null;
+  return value.filter(isRecord);
+}
+
+function legacyDateParts(value: unknown): { weekday: number; monthDay: number } | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const monthDay = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, monthDay));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== monthDay
+  ) {
+    return null;
+  }
+
+  return { weekday: date.getUTCDay(), monthDay };
+}
+
+function hasScheduleSelection(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value !== "string") return true;
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return !Array.isArray(parsed) || parsed.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+function migrateLegacyReminderSchedules(data: Record<string, unknown>): void {
+  const reminders = tableRows(data, "bill_reminders");
+  if (!reminders) return;
+
+  for (const reminder of reminders) {
+    if (reminder.selectedDates === undefined) reminder.selectedDates = null;
+    if (reminder.selectedWeekdays === undefined) reminder.selectedWeekdays = null;
+    if (reminder.selectedMonthDays === undefined) reminder.selectedMonthDays = null;
+
+    const parts = legacyDateParts(reminder.dueDate);
+    if (reminder.repeatFrequency === "weekly" && !hasScheduleSelection(reminder.selectedWeekdays) && parts) {
+      reminder.selectedWeekdays = JSON.stringify([parts.weekday]);
+    }
+    if (reminder.repeatFrequency === "monthly" && !hasScheduleSelection(reminder.selectedMonthDays) && parts) {
+      reminder.selectedMonthDays = JSON.stringify([parts.monthDay]);
+    }
+
+    if (["multiple", "daily", "weekly", "monthly"].includes(String(reminder.repeatFrequency))) {
+      reminder.dueDate = null;
+    }
+  }
+}
+
+function migrateAccountSettings(
+  data: Record<string, unknown>,
+  fields: readonly [string, unknown][]
+): void {
+  const accounts = tableRows(data, "accounts");
+  if (!accounts) return;
+
+  for (const account of accounts) {
+    for (const [field, defaultValue] of fields) {
+      if (account[field] === undefined) account[field] = defaultValue;
+    }
+  }
+}
+
+type BackupMigration = (data: Record<string, unknown>) => void;
+
+const BACKUP_MIGRATIONS: Record<number, BackupMigration> = {
+  6: (data) => migrateLegacyReminderSchedules(data),
+  7: (data) => migrateLegacyReminderSchedules(data),
+  8: (data) => {
+    migrateLegacyReminderSchedules(data);
+    migrateAccountSettings(data, [
+      ["showOnHome", 1],
+      ["transactionPermission", "full"]
+    ]);
+  },
+  9: (data) => {
+    migrateLegacyReminderSchedules(data);
+    migrateAccountSettings(data, [
+      ["showInAccountList", 1],
+      ["showInTransactionHistory", 1],
+      ["showInReports", 1]
+    ]);
+  }
+};
+
+function migrateBackupToCurrent(value: Record<string, unknown>): void {
+  const initialVersion = value.databaseVersion;
+  if (!Number.isSafeInteger(initialVersion)) {
+    fail("Backup database version is invalid.");
+  }
+  if (Number(initialVersion) < 6 || Number(initialVersion) > DATABASE_VERSION) {
+    fail(`Unsupported backup database version ${String(initialVersion)}. This app supports versions 6 through ${DATABASE_VERSION}.`);
+  }
+  if (!isRecord(value.data)) {
+    fail("Backup data section is missing or invalid.");
+  }
+
+  while (Number(value.databaseVersion) < DATABASE_VERSION) {
+    const version = Number(value.databaseVersion);
+    const migration = BACKUP_MIGRATIONS[version];
+    if (!migration) {
+      fail(`No safe backup migration is available from database version ${version}.`);
+    }
+
+    migration(value.data);
+    value.databaseVersion = version + 1;
+  }
+
+  // Older database migrations retained due dates for recurring reminders;
+  // normalize those rows even when they were re-exported by a newer app.
+  migrateLegacyReminderSchedules(value.data);
+}
+
 function validateRows(table: string, value: unknown): asserts value is BackupRow[] {
   if (!Array.isArray(value)) {
     fail(`Backup table "${table}" must be an array.`);
@@ -103,6 +290,7 @@ function validateBackupData(data: Record<string, unknown>): void {
   for (const table of BACKUP_TABLE_NAMES) {
     validateRows(table, data[table]);
   }
+  validateCurrentTableColumns(data);
 
   const accounts = data.accounts as BackupRow[];
   const categories = data.categories as BackupRow[];
@@ -133,6 +321,13 @@ function validateBackupData(data: Record<string, unknown>): void {
     integer(account, "currentBalance", "accounts", Number.MIN_SAFE_INTEGER);
     integer(account, "version", "accounts", 1);
     flag(account, "isArchived", "accounts");
+    flag(account, "showOnHome", "accounts");
+    flag(account, "showInAccountList", "accounts");
+    flag(account, "showInTransactionHistory", "accounts");
+    flag(account, "showInReports", "accounts");
+    if (!["full", "income_only", "disabled"].includes(String(account.transactionPermission))) {
+      fail(`Account "${account.id}" has an invalid transaction permission.`);
+    }
     requiredString(account, "createdAt", "accounts");
     requiredString(account, "updatedAt", "accounts");
     nullableString(account, "deletedAt", "accounts");
@@ -377,7 +572,7 @@ function validateBackupData(data: Record<string, unknown>): void {
     requiredString(item, "body", "notification_inbox");
     requiredString(item, "scheduledFor", "notification_inbox");
 
-    if (!["scheduled", "delivered", "cancelled"].includes(String(item.status))) {
+    if (!["scheduled", "delivered", "cancelled", "missed"].includes(String(item.status))) {
       fail(`Inbox item "${item.id}" has an invalid status.`);
     }
 
@@ -426,13 +621,8 @@ export function validateBackupPayload(value: unknown): asserts value is BackupPa
     fail("Unsupported backup format version.");
   }
 
-  if (
-    !Number.isSafeInteger(value.databaseVersion) ||
-    ![6, DATABASE_VERSION].includes(Number(value.databaseVersion))
-  ) {
-    fail(
-      `Incompatible database version. This app requires version ${DATABASE_VERSION}.`
-    );
+  if (value.databaseVersion !== DATABASE_VERSION) {
+    fail(`Backup migration did not produce database version ${DATABASE_VERSION}.`);
   }
 
   if (
@@ -459,28 +649,19 @@ export function parseAndValidateBackup(json: string): BackupPayload {
     fail("Backup content is not valid JSON.");
   }
 
-  if (
-    isRecord(parsed) &&
-    parsed.databaseVersion === 6 &&
-    isRecord(parsed.data) &&
-    Array.isArray(parsed.data.bill_reminders)
-  ) {
-    for (const reminder of parsed.data.bill_reminders) {
-      if (!isRecord(reminder)) continue;
-
-      const frequency = String(reminder.repeatFrequency);
-
-      if (["daily", "weekly", "monthly"].includes(frequency)) {
-        reminder.dueDate = null;
-      }
-
-      reminder.selectedDates = null;
-      reminder.selectedWeekdays = null;
-      reminder.selectedMonthDays = null;
-    }
-
-    parsed.databaseVersion = DATABASE_VERSION;
+  if (!isRecord(parsed)) {
+    fail("Backup payload must be a JSON object.");
   }
+
+  if (parsed.app !== "PaisaKeeper") {
+    fail("This backup does not belong to PaisaKeeper.");
+  }
+
+  if (parsed.backupFormatVersion !== BACKUP_FORMAT_VERSION) {
+    fail("Unsupported backup format version.");
+  }
+
+  migrateBackupToCurrent(parsed);
 
   validateBackupPayload(parsed);
   return parsed;
