@@ -19,5 +19,8 @@ export interface Account extends BaseRecord {
   icon: string;
   isArchived: boolean;
   showOnHome: boolean;
+  showInAccountList: boolean;
+  showInTransactionHistory: boolean;
+  showInReports: boolean;
   transactionPermission: "full" | "income_only" | "disabled";
 }

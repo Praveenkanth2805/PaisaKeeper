@@ -11,6 +11,7 @@ import { migrateToV6 } from "./migrations/006_category_detail";
 import { migrateToV7 } from "./migrations/007_bill_reminder_schedules";
 import { migrateToV8 } from "./migrations/008_notification_missed";
 import { migrateToV9 } from "./migrations/009_account_permissions";
+import { migrateToV10 } from "./migrations/010_account_surface_visibility";
 
 const DATABASE_NAME = "paisakeeper.db";
 
@@ -92,6 +93,12 @@ async function runMigrations(db: SQLiteDatabase): Promise<void> {
     await db.withTransactionAsync(async () => {
       await migrateToV9(db);
       await db.execAsync("PRAGMA user_version = 9");
+    });
+  }
+  if (currentVersion < 10) {
+    await db.withTransactionAsync(async () => {
+      await migrateToV10(db);
+      await db.execAsync("PRAGMA user_version = 10");
     });
   }
 }

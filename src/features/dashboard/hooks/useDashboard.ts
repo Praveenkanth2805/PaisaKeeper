@@ -26,9 +26,15 @@ export function useDashboard(selectedMonth: Date = new Date()) {
     const activeAccounts = accounts.filter(
       (account) => !account.isArchived && !account.deletedAt && account.showOnHome
     );
+    const homeAccountIds = new Set(activeAccounts.map((account) => account.id));
 
     const activeTransactions = transactions.filter(
-      (transaction) => !transaction.deletedAt
+      (transaction) =>
+        !transaction.deletedAt &&
+        homeAccountIds.has(transaction.accountId) &&
+        (transaction.type !== "transfer" ||
+          (transaction.destinationAccountId !== null &&
+            homeAccountIds.has(transaction.destinationAccountId)))
     );
 
     const now = new Date();

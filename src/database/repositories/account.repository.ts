@@ -13,6 +13,9 @@ type AccountRow = {
   icon: string;
   isArchived: number;
   showOnHome?: number;
+  showInAccountList?: number;
+  showInTransactionHistory?: number;
+  showInReports?: number;
   transactionPermission?: Account["transactionPermission"];
   createdAt: string;
   updatedAt: string;
@@ -26,6 +29,9 @@ function mapAccount(row: AccountRow): Account {
     ...row,
     isArchived: Boolean(row.isArchived),
     showOnHome: row.showOnHome === undefined ? true : Boolean(row.showOnHome),
+    showInAccountList: row.showInAccountList === undefined ? true : Boolean(row.showInAccountList),
+    showInTransactionHistory: row.showInTransactionHistory === undefined ? true : Boolean(row.showInTransactionHistory),
+    showInReports: row.showInReports === undefined ? true : Boolean(row.showInReports),
     transactionPermission: row.transactionPermission ?? "full",
   };
 }
@@ -63,8 +69,9 @@ export const accountRepository = {
       `INSERT INTO accounts (
         id, name, type, openingBalance, currentBalance,
         institution, accountNumberLastFour, color, icon,
-        isArchived, showOnHome, transactionPermission, createdAt, updatedAt, deletedAt, version, syncStatus
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        isArchived, showOnHome, showInAccountList, showInTransactionHistory, showInReports,
+        transactionPermission, createdAt, updatedAt, deletedAt, version, syncStatus
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       account.id,
       account.name,
       account.type,
@@ -76,6 +83,9 @@ export const accountRepository = {
       account.icon,
       account.isArchived ? 1 : 0,
       account.showOnHome ? 1 : 0,
+      account.showInAccountList ? 1 : 0,
+      account.showInTransactionHistory ? 1 : 0,
+      account.showInReports ? 1 : 0,
       account.transactionPermission ?? "full",
       account.createdAt,
       account.updatedAt,
@@ -92,7 +102,8 @@ export const accountRepository = {
       `UPDATE accounts SET
         name = ?, type = ?, openingBalance = ?, currentBalance = ?,
         institution = ?, accountNumberLastFour = ?, color = ?,
-        icon = ?, isArchived = ?, showOnHome = ?, transactionPermission = ?, updatedAt = ?, deletedAt = ?,
+        icon = ?, isArchived = ?, showOnHome = ?, showInAccountList = ?,
+        showInTransactionHistory = ?, showInReports = ?, transactionPermission = ?, updatedAt = ?, deletedAt = ?,
         version = ?, syncStatus = ?
        WHERE id = ?`,
       account.name,
@@ -105,6 +116,9 @@ export const accountRepository = {
       account.icon,
       account.isArchived ? 1 : 0,
       account.showOnHome ? 1 : 0,
+      account.showInAccountList ? 1 : 0,
+      account.showInTransactionHistory ? 1 : 0,
+      account.showInReports ? 1 : 0,
       account.transactionPermission ?? "full",
       account.updatedAt,
       account.deletedAt,

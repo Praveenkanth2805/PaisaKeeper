@@ -73,7 +73,7 @@ export default function AnalyticsScreen() {
   const hydrateAccounts = useAccountStore((state) => state.hydrate);
 
   const activeAccounts = useMemo(
-    () => accounts.filter((account) => !account.isArchived),
+    () => accounts.filter((account) => !account.isArchived && account.showInReports),
     [accounts],
   );
   const transactions = useTransactionStore((state) => state.transactions);
@@ -110,7 +110,8 @@ export default function AnalyticsScreen() {
   ]);
 
   const analytics = useMemo(() => {
-    const activeTransactions = transactions.filter((item) => !item.deletedAt);
+    const reportAccountIds = new Set(accounts.filter((account) => account.showInReports).map((account) => account.id));
+    const activeTransactions = transactions.filter((item) => !item.deletedAt && reportAccountIds.has(item.accountId));
 
     const now = new Date();
     const currentMonth = now.getMonth();
@@ -232,7 +233,7 @@ export default function AnalyticsScreen() {
       totalExpense,
       transactionCount: currentMonthTransactions.length,
     };
-  }, [transactions, categories, colors.textSecondary, selectedAccountId]);
+  }, [transactions, accounts, categories, colors.textSecondary, selectedAccountId]);
 
   const accountNameMap = useMemo(
     () => new Map(accounts.map((account) => [account.id, account.name])),

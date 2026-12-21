@@ -1,4 +1,4 @@
-export const DATABASE_VERSION = 9;
+export const DATABASE_VERSION = 10;
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   icon TEXT NOT NULL,
   isArchived INTEGER NOT NULL DEFAULT 0,
   showOnHome INTEGER NOT NULL DEFAULT 1,
+  showInAccountList INTEGER NOT NULL DEFAULT 1,
+  showInTransactionHistory INTEGER NOT NULL DEFAULT 1,
+  showInReports INTEGER NOT NULL DEFAULT 1,
   transactionPermission TEXT NOT NULL DEFAULT 'full',
   createdAt TEXT NOT NULL,
   updatedAt TEXT NOT NULL,

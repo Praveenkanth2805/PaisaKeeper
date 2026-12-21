@@ -59,6 +59,9 @@ const deleteAccount = useAccountStore((state) => state.deleteAccount);
   const [lastFour, setLastFour] = useState("");
   const [selectedType, setSelectedType] = useState<Account["type"]>("cash");
   const [showOnHome, setShowOnHome] = useState(true);
+  const [showInAccountList, setShowInAccountList] = useState(true);
+  const [showInTransactionHistory, setShowInTransactionHistory] = useState(true);
+  const [showInReports, setShowInReports] = useState(true);
   const [transactionPermission, setTransactionPermission] = useState<Account["transactionPermission"]>("full");
   const [saving, setSaving] = useState(false);
 const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
@@ -73,6 +76,8 @@ const [processing, setProcessing] = useState(false);
   }, [hydrate]);
 
   const activeAccounts = accounts.filter((account) => !account.isArchived);
+  const listedAccounts = activeAccounts.filter((account) => account.showInAccountList);
+  const hiddenFromAccountList = activeAccounts.filter((account) => !account.showInAccountList);
   const archivedAccounts = accounts.filter((account) => account.isArchived);
   const totalBalance = activeAccounts.reduce(
     (total, account) => total + account.currentBalance,
@@ -88,6 +93,9 @@ const resetForm = () => {
   setLastFour("");
   setSelectedType("cash");
   setShowOnHome(true);
+  setShowInAccountList(true);
+  setShowInTransactionHistory(true);
+  setShowInReports(true);
   setTransactionPermission("full");
   setEditingAccount(null);
 };
@@ -99,6 +107,9 @@ const openEditAccount = (account: Account) => {
   setLastFour(account.accountNumberLastFour ?? "");
   setSelectedType(account.type);
   setShowOnHome(account.showOnHome);
+  setShowInAccountList(account.showInAccountList);
+  setShowInTransactionHistory(account.showInTransactionHistory);
+  setShowInReports(account.showInReports);
   setTransactionPermission(account.transactionPermission);
   setOpeningBalance(String(account.openingBalance / 100));
   setShowForm(true);
@@ -173,6 +184,9 @@ setNameError("");
         color: typeConfig.color,
         icon: typeConfig.icon,
         showOnHome,
+        showInAccountList,
+        showInTransactionHistory,
+        showInReports,
         transactionPermission,
       });
     } else {
@@ -281,7 +295,7 @@ const handleRestore = async (account: Account) => {
           </Pressable>
         </View>
 
-        {activeAccounts.length === 0 ? (
+        {listedAccounts.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No accounts yet</Text>
             <Text style={styles.emptyText}>
@@ -289,7 +303,7 @@ const handleRestore = async (account: Account) => {
             </Text>
           </View>
         ) : (
-          activeAccounts.map((account) => (
+          listedAccounts.map((account) => (
             <View key={account.id} style={styles.accountCard}>
               <View style={[styles.accountIcon, { backgroundColor: `${account.color}18` }]}>
                 <View style={[styles.iconDot, { backgroundColor: account.color }]} />
@@ -313,6 +327,29 @@ const handleRestore = async (account: Account) => {
               </Pressable>
             </View>
           ))
+        )}
+
+        {hiddenFromAccountList.length > 0 && (
+          <View style={styles.archivedSection}>
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={styles.sectionTitle}>Hidden from account list</Text>
+                <Text style={styles.sectionSubtitle}>Edit an account to show it again</Text>
+              </View>
+            </View>
+            {hiddenFromAccountList.map((account) => (
+              <Pressable key={account.id} style={styles.accountCard} onPress={() => openEditAccount(account)}>
+                <View style={[styles.accountIcon, { backgroundColor: `${account.color}18` }]}>
+                  <View style={[styles.iconDot, { backgroundColor: account.color }]} />
+                </View>
+                <View style={styles.accountInfo}>
+                  <Text style={styles.accountName}>{account.name}</Text>
+                  <Text style={styles.accountMeta}>Hidden from account list · Tap to edit</Text>
+                  <Text style={styles.accountBalance}>{formatMoney(account.currentBalance)}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
         )}
         
         {archivedAccounts.length > 0 && (
@@ -487,6 +524,23 @@ const handleRestore = async (account: Account) => {
               <View style={styles.typeGrid}>
                 {([true, false] as const).map((value) => <Pressable key={String(value)} onPress={() => setShowOnHome(value)} style={[styles.typeButton, showOnHome === value && styles.typeButtonActive]}><Text style={[styles.typeButtonText, showOnHome === value && styles.typeButtonTextActive]}>{value ? "On" : "Off"}</Text></Pressable>)}
               </View>
+
+              {([
+                { label: "Show in Account List", value: showInAccountList, set: setShowInAccountList },
+                { label: "Show in Transaction History", value: showInTransactionHistory, set: setShowInTransactionHistory },
+                { label: "Show in Reports", value: showInReports, set: setShowInReports },
+              ] as const).map((setting) => (
+                <View key={setting.label}>
+                  <Text style={styles.fieldLabel}>{setting.label}</Text>
+                  <View style={styles.typeGrid}>
+                    {([true, false] as const).map((value) => (
+                      <Pressable key={String(value)} onPress={() => setting.set(value)} style={[styles.typeButton, setting.value === value && styles.typeButtonActive]}>
+                        <Text style={[styles.typeButtonText, setting.value === value && styles.typeButtonTextActive]}>{value ? "On" : "Off"}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ))}
 
               <Text style={styles.fieldLabel}>Transaction permissions</Text>
               <View style={styles.typeGrid}>

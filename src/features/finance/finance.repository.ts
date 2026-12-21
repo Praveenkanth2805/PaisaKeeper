@@ -160,6 +160,7 @@ export const financeRepository = {
         `SELECT COALESCE(SUM(amount), 0) AS total
          FROM transactions
          WHERE type = 'income' AND deletedAt IS NULL
+         AND EXISTS (SELECT 1 FROM accounts WHERE accounts.id = transactions.accountId AND accounts.showInReports = 1)
          AND substr(transactionDate, 1, 7) = ?`,
         month
       ),
@@ -167,6 +168,7 @@ export const financeRepository = {
         `SELECT COALESCE(SUM(amount), 0) AS total
          FROM transactions
          WHERE type = 'expense' AND deletedAt IS NULL
+         AND EXISTS (SELECT 1 FROM accounts WHERE accounts.id = transactions.accountId AND accounts.showInReports = 1)
          AND substr(transactionDate, 1, 7) = ?`,
         month
       ),
@@ -174,6 +176,7 @@ export const financeRepository = {
         `SELECT categoryId, SUM(amount) AS amount
          FROM transactions
          WHERE type = 'expense' AND deletedAt IS NULL
+         AND EXISTS (SELECT 1 FROM accounts WHERE accounts.id = transactions.accountId AND accounts.showInReports = 1)
          AND substr(transactionDate, 1, 7) = ?
          GROUP BY categoryId
          ORDER BY amount DESC`,

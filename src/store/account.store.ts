@@ -13,6 +13,9 @@ type NewAccountInput = {
   color: string;
   icon: string;
   showOnHome?: boolean;
+  showInAccountList?: boolean;
+  showInTransactionHistory?: boolean;
+  showInReports?: boolean;
   transactionPermission?: Account["transactionPermission"];
 };
 
@@ -115,6 +118,9 @@ if (!Number.isSafeInteger(input.openingBalance)) {
       icon: input.icon,
       isArchived: false,
       showOnHome: input.showOnHome ?? true,
+      showInAccountList: input.showInAccountList ?? true,
+      showInTransactionHistory: input.showInTransactionHistory ?? true,
+      showInReports: input.showInReports ?? true,
       transactionPermission: input.transactionPermission ?? "full",
       createdAt: now,
       updatedAt: now,
