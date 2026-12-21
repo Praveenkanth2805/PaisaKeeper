@@ -71,7 +71,7 @@ export const accountRepository = {
         institution, accountNumberLastFour, color, icon,
         isArchived, showOnHome, showInAccountList, showInTransactionHistory, showInReports,
         transactionPermission, createdAt, updatedAt, deletedAt, version, syncStatus
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       account.id,
       account.name,
       account.type,
