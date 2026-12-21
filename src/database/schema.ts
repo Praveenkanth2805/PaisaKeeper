@@ -1,4 +1,4 @@
-export const DATABASE_VERSION = 8;
+export const DATABASE_VERSION = 9;
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   color TEXT NOT NULL,
   icon TEXT NOT NULL,
   isArchived INTEGER NOT NULL DEFAULT 0,
+  showOnHome INTEGER NOT NULL DEFAULT 1,
+  transactionPermission TEXT NOT NULL DEFAULT 'full',
   createdAt TEXT NOT NULL,
   updatedAt TEXT NOT NULL,
   deletedAt TEXT,
@@ -58,4 +60,4 @@ ON transactions(categoryId);
 
 CREATE INDEX IF NOT EXISTS idx_transactions_deleted
 ON transactions(deletedAt);
-`;  
+`;

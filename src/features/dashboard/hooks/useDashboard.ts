@@ -24,7 +24,7 @@ export function useDashboard(selectedMonth: Date = new Date()) {
 
   return useMemo(() => {
     const activeAccounts = accounts.filter(
-      (account) => !account.isArchived && !account.deletedAt
+      (account) => !account.isArchived && !account.deletedAt && account.showOnHome
     );
 
     const activeTransactions = transactions.filter(

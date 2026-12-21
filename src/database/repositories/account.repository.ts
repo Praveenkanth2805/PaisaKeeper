@@ -12,6 +12,8 @@ type AccountRow = {
   color: string;
   icon: string;
   isArchived: number;
+  showOnHome?: number;
+  transactionPermission?: Account["transactionPermission"];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -23,6 +25,8 @@ function mapAccount(row: AccountRow): Account {
   return {
     ...row,
     isArchived: Boolean(row.isArchived),
+    showOnHome: row.showOnHome === undefined ? true : Boolean(row.showOnHome),
+    transactionPermission: row.transactionPermission ?? "full",
   };
 }
 
@@ -59,8 +63,8 @@ export const accountRepository = {
       `INSERT INTO accounts (
         id, name, type, openingBalance, currentBalance,
         institution, accountNumberLastFour, color, icon,
-        isArchived, createdAt, updatedAt, deletedAt, version, syncStatus
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        isArchived, showOnHome, transactionPermission, createdAt, updatedAt, deletedAt, version, syncStatus
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       account.id,
       account.name,
       account.type,
@@ -71,6 +75,8 @@ export const accountRepository = {
       account.color,
       account.icon,
       account.isArchived ? 1 : 0,
+      account.showOnHome ? 1 : 0,
+      account.transactionPermission ?? "full",
       account.createdAt,
       account.updatedAt,
       account.deletedAt,
@@ -86,7 +92,7 @@ export const accountRepository = {
       `UPDATE accounts SET
         name = ?, type = ?, openingBalance = ?, currentBalance = ?,
         institution = ?, accountNumberLastFour = ?, color = ?,
-        icon = ?, isArchived = ?, updatedAt = ?, deletedAt = ?,
+        icon = ?, isArchived = ?, showOnHome = ?, transactionPermission = ?, updatedAt = ?, deletedAt = ?,
         version = ?, syncStatus = ?
        WHERE id = ?`,
       account.name,
@@ -98,6 +104,8 @@ export const accountRepository = {
       account.color,
       account.icon,
       account.isArchived ? 1 : 0,
+      account.showOnHome ? 1 : 0,
+      account.transactionPermission ?? "full",
       account.updatedAt,
       account.deletedAt,
       account.version,

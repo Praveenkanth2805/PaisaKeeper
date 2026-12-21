@@ -105,10 +105,19 @@ const hydrateAccounts = useAccountStore((state) => state.hydrate);
 const activeAccounts = accounts.filter((account) => !account.isArchived);
 const accountOptions = accounts.filter(
   (account) =>
-    !account.isArchived ||
-    account.id === initialTransaction?.accountId ||
-    account.id === initialTransaction?.destinationAccountId
+    ((!account.isArchived && account.transactionPermission !== "disabled") ||
+      account.id === initialTransaction?.accountId ||
+      account.id === initialTransaction?.destinationAccountId) &&
+    (type === "transfer"
+      ? account.transactionPermission === "full" || account.id === initialTransaction?.accountId || account.id === initialTransaction?.destinationAccountId
+      : type !== "expense" || account.transactionPermission !== "income_only")
 );
+const selectedAccount = accounts.find((account) => account.id === accountId);
+const typeAllowed = (value: TransactionType) => {
+  if (!selectedAccount || selectedAccount.transactionPermission === "full") return true;
+  if (selectedAccount.transactionPermission === "disabled") return false;
+  return value === "income";
+};
 
 
   const [type, setType] = useState<TransactionType>(
@@ -281,6 +290,7 @@ const categories = useMemo(() => {
   }
 
   function handleTypeChange(value: TransactionType) {
+    if (!typeAllowed(value)) return;
     setType(value);
     setCategoryId(value === "income" ? "salary" : "food");
     setCategoryDetail("");
@@ -440,16 +450,19 @@ const categories = useMemo(() => {
       <View style={styles.typeRow}>
         {(["expense", "income", "transfer"] as const).map((item) => {
           const selected = type === item;
+          const allowed = typeAllowed(item);
 
           return (
             <Pressable
               key={item}
+              disabled={!allowed}
               onPress={() => handleTypeChange(item)}
               style={[
                 styles.typeButton,
                 {
                   backgroundColor: selected ? colors.primary : colors.surface,
                   borderColor: selected ? colors.primary : colors.border
+                  , opacity: allowed ? 1 : 0.4
                 }
               ]}
             >

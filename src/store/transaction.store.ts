@@ -10,6 +10,23 @@ import { initializeDatabase } from '@/database/bootstrap';
 import { useAccountStore } from '@/store/account.store';
 import { evaluateBudgetAlerts } from '@/features/notifications/budget-alert.service';
 import { categoryRepository } from "@/database/repositories/category.repository";
+import { accountRepository } from "@/database/repositories/account.repository";
+
+async function enforceAccountPermissions(input: CreateTransactionInput): Promise<void> {
+  const source = await accountRepository.getById(input.accountId);
+  if (!source || source.isArchived) throw new Error("Select an active account.");
+  if (source.transactionPermission === "disabled") throw new Error(`${source.name} does not allow new transactions.`);
+  if (input.type === "expense" && source.transactionPermission === "income_only") {
+    throw new Error(`${source.name} allows income transactions only.`);
+  }
+  if (input.type === "transfer") {
+    if (source.transactionPermission !== "full") throw new Error(`${source.name} does not allow transfers.`);
+    const destination = input.destinationAccountId ? await accountRepository.getById(input.destinationAccountId) : null;
+    if (!destination || destination.isArchived || destination.transactionPermission !== "full") {
+      throw new Error("Both accounts must allow transfers.");
+    }
+  }
+}
 
 async function runBudgetAlertEvaluation(): Promise<void> {
   try {
@@ -124,6 +141,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     await get().hydrate();
 
     const validated = transactionSchema.parse(input);
+    await enforceAccountPermissions(validated);
   
     const categorySnapshot = validated.type === "transfer"
       ? {
@@ -219,6 +237,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     };
 
     const validated = transactionSchema.parse(updatedInput);
+    await enforceAccountPermissions(validated);
 
     let categorySnapshot = {
       categoryName: null as string | null,

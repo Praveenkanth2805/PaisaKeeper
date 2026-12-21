@@ -58,6 +58,8 @@ const deleteAccount = useAccountStore((state) => state.deleteAccount);
   const [institution, setInstitution] = useState("");
   const [lastFour, setLastFour] = useState("");
   const [selectedType, setSelectedType] = useState<Account["type"]>("cash");
+  const [showOnHome, setShowOnHome] = useState(true);
+  const [transactionPermission, setTransactionPermission] = useState<Account["transactionPermission"]>("full");
   const [saving, setSaving] = useState(false);
 const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
 const [confirmAction, setConfirmAction] = useState<"archive" | "delete" | null>(null);
@@ -85,6 +87,8 @@ const resetForm = () => {
   setInstitution("");
   setLastFour("");
   setSelectedType("cash");
+  setShowOnHome(true);
+  setTransactionPermission("full");
   setEditingAccount(null);
 };
 
@@ -94,6 +98,8 @@ const openEditAccount = (account: Account) => {
   setInstitution(account.institution ?? "");
   setLastFour(account.accountNumberLastFour ?? "");
   setSelectedType(account.type);
+  setShowOnHome(account.showOnHome);
+  setTransactionPermission(account.transactionPermission);
   setOpeningBalance(String(account.openingBalance / 100));
   setShowForm(true);
 };
@@ -166,6 +172,8 @@ setNameError("");
         accountNumberLastFour: lastFour.trim() || null,
         color: typeConfig.color,
         icon: typeConfig.icon,
+        showOnHome,
+        transactionPermission,
       });
     } else {
       await addAccount({
@@ -294,6 +302,7 @@ const handleRestore = async (account: Account) => {
                   {account.accountNumberLastFour ? ` · •••• ${account.accountNumberLastFour}` : ""}
                 </Text>
                 <Text style={styles.accountBalance}>{formatMoney(account.currentBalance)}</Text>
+                <Text style={styles.accountMeta}>{account.showOnHome ? "Shown on Home" : "Hidden from Home"} · {account.transactionPermission === "full" ? "Full access" : account.transactionPermission === "income_only" ? "Income only" : "Transactions disabled"}</Text>
               </View>
               <Pressable
                 onPress={() => setSelectedMenuAccount(account)}
@@ -473,6 +482,16 @@ const handleRestore = async (account: Account) => {
                 maxLength={4}
                 style={styles.input}
               />
+
+              <Text style={styles.fieldLabel}>Show in Home Page</Text>
+              <View style={styles.typeGrid}>
+                {([true, false] as const).map((value) => <Pressable key={String(value)} onPress={() => setShowOnHome(value)} style={[styles.typeButton, showOnHome === value && styles.typeButtonActive]}><Text style={[styles.typeButtonText, showOnHome === value && styles.typeButtonTextActive]}>{value ? "On" : "Off"}</Text></Pressable>)}
+              </View>
+
+              <Text style={styles.fieldLabel}>Transaction permissions</Text>
+              <View style={styles.typeGrid}>
+                {([{ value: "full", label: "Full access" }, { value: "income_only", label: "Income only" }, { value: "disabled", label: "Disabled" }] as const).map((option) => <Pressable key={option.value} onPress={() => setTransactionPermission(option.value)} style={[styles.typeButton, transactionPermission === option.value && styles.typeButtonActive]}><Text style={[styles.typeButtonText, transactionPermission === option.value && styles.typeButtonTextActive]}>{option.label}</Text></Pressable>)}
+              </View>
 
               <Pressable
                 style={[styles.saveButton, saving && styles.disabledButton]}

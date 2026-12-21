@@ -12,6 +12,8 @@ type NewAccountInput = {
   accountNumberLastFour?: string | null;
   color: string;
   icon: string;
+  showOnHome?: boolean;
+  transactionPermission?: Account["transactionPermission"];
 };
 
 type AccountState = {
@@ -112,6 +114,8 @@ if (!Number.isSafeInteger(input.openingBalance)) {
       color: input.color,
       icon: input.icon,
       isArchived: false,
+      showOnHome: input.showOnHome ?? true,
+      transactionPermission: input.transactionPermission ?? "full",
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
