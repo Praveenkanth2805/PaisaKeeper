@@ -22,6 +22,7 @@ import { backupSettingsService } from "@/features/backup/backup-settings.service
 import { googleAuthService } from "@/features/backup/google-auth.service";
 import { googleDriveService } from "@/features/backup/google-drive.service";
 import { createGoogleDriveBackup } from "@/features/backup/google-drive-backup.service";
+import { hasUserBackupData } from "@/features/backup/backup.repository";
 import {
   restoreGoogleDriveBackup,
   restoreDriveRestoreSafetyBackup
@@ -52,6 +53,11 @@ export default function BackupScreen() {
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
   const [backupFiles, setBackupFiles] = useState<DriveAppDataFile[]>([]);
+  const [canBackup, setCanBackup] = useState(false);
+  const [transferProgress, setTransferProgress] = useState<{
+    direction: "upload" | "download";
+    percentage: number;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [showWeeklyReminder, setShowWeeklyReminder] = useState(false);
@@ -101,6 +107,7 @@ export default function BackupScreen() {
   const loadSettings = useCallback(async () => {
     try {
       const settings = await backupSettingsService.get();
+      setCanBackup(await hasUserBackupData());
 
       setBackupEnabled(settings.backupEnabled);
       setAccountEmail(settings.googleAccountEmail);
@@ -227,10 +234,13 @@ export default function BackupScreen() {
     if (!accountEmail || isBusy) return;
 
     setIsBusy(true);
+    setTransferProgress({ direction: "upload", percentage: 0 });
 
     try {
       const accessToken = await googleAuthService.getAccessToken();
-      const result = await createGoogleDriveBackup(accessToken);
+      const result = await createGoogleDriveBackup(accessToken, (percentage) => {
+        setTransferProgress({ direction: "upload", percentage });
+      });
 
       setLastBackupAt(result.createdAt);
       await refreshDriveFiles(accountEmail);
@@ -246,6 +256,7 @@ export default function BackupScreen() {
         "error"
       );
     } finally {
+      setTransferProgress(null);
       setIsBusy(false);
     }
   };
@@ -254,6 +265,7 @@ export default function BackupScreen() {
     if (!accountEmail || isBusy) return;
 
     setIsBusy(true);
+    setTransferProgress({ direction: "download", percentage: 0 });
 
     try {
       const accessToken = await googleAuthService.getAccessToken();
@@ -265,7 +277,8 @@ export default function BackupScreen() {
 
       const encryptedContent = await googleDriveService.downloadBackup(
         accessToken,
-        file.id
+        file.id,
+        (percentage) => setTransferProgress({ direction: "download", percentage })
       );
 
       const result = await restoreGoogleDriveBackup(
@@ -294,6 +307,7 @@ export default function BackupScreen() {
         "error"
       );
     } finally {
+      setTransferProgress(null);
       setIsBusy(false);
     }
   };
@@ -407,8 +421,10 @@ export default function BackupScreen() {
 
           {accountEmail && (
             <BackupActions
+              canBackup={canBackup}
               hasBackup={backupFiles.length > 0}
               isBusy={isBusy}
+              progress={transferProgress}
               onBackupNow={() => void handleBackupNow()}
               onRestore={handleRestore}
             />

@@ -4,13 +4,14 @@ import {
   encryptDriveBackupPayload,
   generateDriveEncryptionKey
 } from "./backup-crypto.service";
-import { googleDriveService, type DriveAppDataFile } from "./google-drive.service";
+import { googleDriveService, type DriveAppDataFile, type DriveTransferProgress } from "./google-drive.service";
 import { backupSettingsService } from "./backup-settings.service";
 
 let backupInProgress = false;
 
 export async function createGoogleDriveBackup(
-  accessToken: string
+  accessToken: string,
+  onProgress?: DriveTransferProgress
 ): Promise<{ file: DriveAppDataFile; createdAt: string }> {
   if (backupInProgress) {
     throw new Error("A Google Drive backup is already in progress.");
@@ -38,7 +39,8 @@ export async function createGoogleDriveBackup(
 
     const file = await googleDriveService.uploadBackup(
       accessToken,
-      encryptedBackup
+      encryptedBackup,
+      onProgress
     );
 
     const createdAt = new Date().toISOString();
