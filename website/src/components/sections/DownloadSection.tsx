@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { Download, ShieldCheck } from "lucide-react";
 import Container from "../ui/Container";
 
-const downloadUrl = "https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.0.apk";
+const downloadUrl = "https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.1.apk";
 
 export default function DownloadSection() {
   return (
