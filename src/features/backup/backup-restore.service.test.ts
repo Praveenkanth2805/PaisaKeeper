@@ -177,6 +177,9 @@ function createVersion9Backup(): string {
       budget_alert_history: [{
         id: "alert-1", budgetId: "budget-1", month: "2026-12", threshold: 80,
         createdAt
+      }, {
+        id: "rp_17", budgetId: "deleted-budget", month: "2026-11", threshold: 100,
+        createdAt
       }]
     }
   });
@@ -243,7 +246,8 @@ describe("shared local and Google Drive restore migration pipeline", () => {
     expect(inserts.map(({ sql }) => sql.match(/"([^"]+)"/)?.[1])).toEqual([
       "accounts", "categories", "categories", "transactions", "transactions",
       "budgets", "savings_goals",
-      "notification_preferences", "notification_inbox", "budget_alert_history"
+      "notification_preferences", "notification_inbox", "budget_alert_history",
+      "budget_alert_history"
     ]);
     const accountInsert = inserts.find(({ sql }) => sql.includes('"accounts"'))!;
     expect(accountInsert.sql).toContain('"showInAccountList"');
@@ -261,7 +265,9 @@ describe("shared local and Google Drive restore migration pipeline", () => {
     expect(harness.state.budgets[0].limitAmount).toBe(3000);
     expect(harness.state.savings_goals[0].savedAmount).toBe(12000);
     expect(harness.state.notification_inbox[0].status).toBe("missed");
-    expect(harness.state.budget_alert_history[0].id).toBe("alert-1");
+    expect(harness.state.budget_alert_history).toHaveLength(2);
+    expect(harness.state.budget_alert_history[1].id).toBe("rp_17");
+    expect(harness.state.budget_alert_history[1].budgetId).toBe("deleted-budget");
     expect(harness.accountReload).toHaveBeenCalledOnce();
     expect(harness.categoryReload).toHaveBeenCalledOnce();
     expect(harness.transactionReload).toHaveBeenCalledOnce();

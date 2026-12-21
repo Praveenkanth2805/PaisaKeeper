@@ -305,7 +305,7 @@ function validateBackupData(data: Record<string, unknown>): void {
   const accountIds = uniqueIds(accounts, "accounts");
   const categoryIds = uniqueIds(categories, "categories");
   const transactionIds = uniqueIds(transactions, "transactions");
-  const budgetIds = uniqueIds(budgets, "budgets");
+  uniqueIds(budgets, "budgets");
 
   uniqueIds(savingsGoals, "savings_goals");
   uniqueIds(reminders, "bill_reminders");
@@ -591,12 +591,8 @@ function validateBackupData(data: Record<string, unknown>): void {
   }
 
   for (const alert of alertHistory) {
-    const budgetId = requiredString(alert, "budgetId", "budget_alert_history");
-
-    if (!budgetIds.has(budgetId)) {
-      fail(`Budget alert "${alert.id}" references a missing budget.`);
-    }
-
+    // Alert history is intentionally retained after its budget is deleted.
+    requiredString(alert, "budgetId", "budget_alert_history");
     if (![80, 90, 100].includes(Number(alert.threshold))) {
       fail(`Budget alert "${alert.id}" has an invalid threshold.`);
     }

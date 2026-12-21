@@ -286,6 +286,21 @@ describe("backup version migrations", () => {
     expect(() => parseAndValidateBackup(JSON.stringify(backup))).toThrow(/Duplicate ID/);
   });
 
+  it("preserves budget alert history after its budget has been deleted", () => {
+    const backup = createBackup(10);
+    const data = backup.data as Record<string, unknown>;
+    data.budgets = [];
+    const alerts = data.budget_alert_history as Record<string, unknown>[];
+    alerts[0].budgetId = "rp_17";
+
+    const restored = parseAndValidateBackup(JSON.stringify(backup));
+
+    expect(restored.data.budgets).toHaveLength(0);
+    expect(restored.data.budget_alert_history).toEqual([
+      expect.objectContaining({ id: "alert-1", budgetId: "rp_17", threshold: 80 })
+    ]);
+  });
+
   it("does not mutate the serialized original backup", () => {
     const serialized = JSON.stringify(createBackup(9));
     const original = serialized;
