@@ -2,6 +2,7 @@
 import { Link } from "react-router-dom";
 import { Github, Download,  } from "lucide-react";
 import Container from "../ui/Container";
+import { androidDownloadUrl } from "../../data/download";
 
 export default function Footer() {
   return (
@@ -48,7 +49,7 @@ export default function Footer() {
               <Github size={17} />
             </a>
             <a
-              href="https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.0.apk"
+              href={androidDownloadUrl}
               aria-label="Download PaisaKeeper APK"
               className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-slate-400 transition hover:bg-white/10 hover:text-white"
             >

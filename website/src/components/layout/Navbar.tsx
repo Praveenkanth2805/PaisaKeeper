@@ -11,6 +11,7 @@ import {
    Headset,
 } from "lucide-react";
 import Button from "../ui/Button";
+import { androidDownloadUrl } from "../../data/download";
 
 const links = [
   { label: "Home", href: "/", icon: House },
@@ -18,9 +19,6 @@ const links = [
   { label: "Privacy", href: "/privacy", icon: ShieldCheck },
   { label: "Support", href: "/support", icon:  Headset }
 ];
-
-const downloadUrl =
-  "https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.0.apk";
 
 export default function Navbar() {
   // const [open, setOpen] = useState(false);
@@ -67,7 +65,7 @@ export default function Navbar() {
             })}
 
             <Button
-              href={downloadUrl}
+              href={androidDownloadUrl}
               external
               variant="light"
               className="ml-4 px-5 py-2.5"
@@ -102,7 +100,7 @@ export default function Navbar() {
               ))}
 
               <Button
-                href={downloadUrl}
+                href={androidDownloadUrl}
                 external
                 variant="light"
               >

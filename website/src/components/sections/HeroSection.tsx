@@ -4,8 +4,7 @@ import { ShieldCheck, Sparkles, Zap } from "lucide-react";
 import Container from "../ui/Container";
 import Button from "../ui/Button";
 import DashboardPreview from "./DashboardPreview";
-
-const downloadUrl = "https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.0.apk";
+import { androidDownloadUrl } from "../../data/download";
 
 export default function HeroSection() {
   return (
@@ -36,7 +35,7 @@ export default function HeroSection() {
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Button href={downloadUrl} external>
+              <Button href={androidDownloadUrl} external>
                 Download PaisaKeeper
               </Button>
               <Button href="/#features" variant="secondary">

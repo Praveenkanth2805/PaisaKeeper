@@ -1,9 +1,8 @@
 
 import { motion } from "motion/react";
 import { Download, ShieldCheck } from "lucide-react";
+import { androidDownloadLabel, androidDownloadUrl } from "../../data/download";
 import Container from "../ui/Container";
-
-const downloadUrl = "https://github.com/Praveenkanth2805/PaisaKeeper/releases/download/v1.2.0/PaisaKeeper-v1.2.1.apk";
 
 export default function DownloadSection() {
   return (
@@ -31,13 +30,13 @@ export default function DownloadSection() {
           </p>
 
           <a
-            href={downloadUrl}
+            href={androidDownloadUrl}
             className="mt-9 inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-bold text-night shadow-xl transition hover:-translate-y-1 hover:bg-blue-50"
           >
             <Download size={18} /> Download for Android
           </a>
 
-          <p className="mt-5 text-xs text-blue-200">PaisaKeeper v1.2.0 · Android APK</p>
+          <p className="mt-5 text-xs text-blue-200">{androidDownloadLabel}</p>
         </motion.div>
       </Container>
     </section>
