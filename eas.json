@@ -1,4 +1,3 @@
-
 {
   "cli": {
     "version": ">= 16.0.0",
@@ -26,13 +25,14 @@
       },
       "channel": "preview"
     },
+
     "production": {
       "autoIncrement": true,
       "env": {
-        "PAISA_BUILD_ARCHS": "armeabi-v7a,arm64-v8a,x86,x86_64"
+        "PAISA_BUILD_ARCHS": "arm64-v8a"
       },
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "apk"
       },
       "channel": "production"
     }
